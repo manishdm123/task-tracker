@@ -106,4 +106,56 @@ public final class GameService {
     public func levelProgress() throws -> LevelProgress {
         Levels.progress(forXP: try totalXP())
     }
+
+    // MARK: Badges
+
+    /// One entry per badge id. Duplicate rows merge to the earliest date.
+    public func earnedBadges() throws -> [(BadgeID, Date)] {
+        var earliest: [BadgeID: Date] = [:]
+        for row in try context.fetch(FetchDescriptor<EarnedBadge>()) {
+            guard let id = BadgeID(rawValue: row.badgeId) else { continue }
+            if let d = earliest[id], d <= row.earnedAt { continue }
+            earliest[id] = row.earnedAt
+        }
+        return BadgeID.allCases.compactMap { id in earliest[id].map { (id, $0) } }
+    }
+
+    private func badgeStats(earned: Set<BadgeID>) throws -> BadgeStats {
+        let tasks = TaskService(context: context, clock: clock, calendar: calendar)
+        let completedTasks = try context.fetch(FetchDescriptor<TaskItem>()).filter { $0.completedAt != nil }.count
+        let completedProjects = try tasks.completedProjects().count
+        let totalLate = try tasks.projects().filter { $0.completedAt == nil }
+            .reduce(0) { $0 + tasks.lateCount(for: $1) }
+        var anyRing = false, longest = 0
+        for h in try habits.habits(includeArchived: true) {
+            let results = habits.results(h, lastPeriods: Int.max)
+            if results.contains(where: { $0.filled && !$0.paused }) { anyRing = true }
+            longest = max(longest, bestRun(results))
+        }
+        return BadgeStats(
+            completedTasks: completedTasks, completedProjects: completedProjects,
+            currentStreak: try streak().length, totalLate: totalLate,
+            anyRingFilled: anyRing, longestRingRun: longest, earned: earned)
+    }
+
+    /// Stores newly earned badges and removes duplicate rows.
+    /// Returns the new badges that are not hidden.
+    @discardableResult
+    public func evaluateBadges() throws -> [BadgeID] {
+        let rows = try context.fetch(FetchDescriptor<EarnedBadge>())
+        var keepers: [String: EarnedBadge] = [:]
+        for row in rows.sorted(by: { $0.earnedAt < $1.earnedAt }) {
+            if keepers[row.badgeId] == nil { keepers[row.badgeId] = row } else { context.delete(row) }
+        }
+        let earned = Set(keepers.keys.compactMap(BadgeID.init(rawValue:)))
+        let new = newlyEarned(try badgeStats(earned: earned))
+        for id in new {
+            let row = EarnedBadge()
+            row.badgeId = id.rawValue
+            row.earnedAt = clock.now
+            context.insert(row)
+        }
+        try commit()
+        return new.filter { !$0.isHidden }
+    }
 }
