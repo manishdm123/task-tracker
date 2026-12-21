@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** The owner tracks habits ("do X, Y times per day / week / month") from the sidebar, earns XP and levels for tasks, habits and completed projects, keeps a daily-goal streak protected by weekly freezes, collects badges, and sees a satisfying check-off — all derived from small stored records, with the past frozen.
+**Goal:** "No date" and "Someday" become one thing (owner request). Then the owner tracks habits ("do X, Y times per day / week / month") from the sidebar, earns XP and levels for tasks, habits and completed projects, keeps a daily-goal streak protected by weekly freezes, collects badges, and sees a satisfying check-off — all derived from small stored records, with the past frozen.
 
 **Architecture:** All rules (XP table, level curve, habit periods, goal history, streak and freezes, badge triggers) are pure functions in `TrackerCore`, tested with `swift test`. Two new services sit next to `TaskService` on the same `ModelContext`: `HabitService` (habit records and check-ins) and `GameService` (XP totals, levels, daily goal, streak, badges). The SwiftUI app adds the player card, a Habits sidebar section and page, project completion, a Badges view, a minimal Settings window, and the check-off effect.
 
@@ -36,6 +36,10 @@ Everything in the Phase 1 plan's Global Constraints still binds (macOS 15.0, Swi
 - **Reduce motion:** the check-off burst and the floating XP text become a simple fade.
 - At most one notification per day (none are added in this phase).
 
+## Owner decision in this plan
+
+- **2026-12-21 — No date is Someday.** A task without a date is a Someday task: it shows in the Someday list and in its project's Someday section. There is no separate "No date" choice or section. A subtask can still have no date of its own: it then follows its parent ("Same as parent"), as before. (Task 0; add to spec §22.)
+
 ## Builder calls in this plan (add each to spec §22 in Task 1)
 
 1. **Frozen task and project XP:** `TaskItem.earnedXP` and `Project.earnedXP` (Int, default 0) are set at completion and set to 0 on un-complete or reopen. XP total = their sum (archived included) + habit XP. This keeps the XP of a completed subtask stable if it is later moved or its parent rescheduled. One-time backfill on launch for tasks completed in Phase 1.
@@ -46,6 +50,8 @@ Everything in the Phase 1 plan's Global Constraints still binds (macOS 15.0, Swi
 6. **Minimal Settings window in Phase 2:** Daily goal (stepper 1–10) and Check-off sound (toggle, default on). The full Settings window is Phase 4.
 
 ## Review Focus
+
+0. **Subtask with no date of its own under a Someday parent, then moved to another project:** before the move it follows the parent (Someday); after the move it is top-level and still shows in Someday, never in a time view and never late. → test in Task 0.
 
 1. **Two misses in one calendar week:** goal met Mon–Wed, missed Thu and Fri, met Sat → only one freeze in that week, so the streak breaks on Fri and the current streak is 1 (Sat). Missed Sun and the next Mon instead → each uses its own week's freeze; the streak survives. → tests in Task 4.
 2. **Goal raised today:** goal 3 until yesterday, owner sets 5 today; yesterday had 3 completions → yesterday stays "met", the streak is unchanged. → test in Task 4.
@@ -94,6 +100,37 @@ App/Sources/
 ├── Badges/BadgesView.swift        # Task 9
 └── Debug/SampleData.swift         # + habits with history (Task 8)
 ```
+
+---
+
+### Task 0: No date is Someday (owner request)
+
+**Files:**
+- Modify: `Packages/TrackerCore/Sources/TrackerCore/Services/TaskService.swift`, `Schedule/Views.swift`, `Schedule/ScheduleLabel.swift`
+- Modify: `App/Sources/AppModel.swift` (quick choices), `App/Sources/NewTask/NewTaskPanel.swift`, `App/Sources/NewTask/WhenPicker.swift`, `App/Sources/Components/TaskActions.swift` (Reschedule menu), `App/Sources/Lists/ProjectView.swift`, `App/Sources/ScheduleLabel.swift`, `App/Sources/Lists/TimeListView.swift`, `App/Sources/Debug/SampleData.swift`
+- Modify: spec §2 (goal 1), §9.1, §9.2, §9.5, §9.6, §9.7, §17.4 (`create_task` schedule note), §22
+- Test: `Tests/TrackerCoreTests/TaskServiceTaskTests.swift`, `Tests/TrackerCoreTests/ViewsTests.swift`
+
+**Interfaces:**
+- Stored `ScheduleKind.none` stays, but only means "same as parent" on a subtask.
+- `TaskService.effectiveSchedule(_:)`: a task with `.none` and no parent (or a parent it no longer nests under, per the Phase 1 top-level rule) is `.someday`. Every view, section, label and late check already goes through `effectiveSchedule`, so this is the single rule.
+- `TaskService.createTask` and `reschedule`: a top-level task given `.none` is stored as `.someday`. `move` (which detaches a subtask) converts a detached `.none` task to `.someday`.
+- `func normalizeNoDate() throws -> Int` — one-time on launch: top-level open or completed tasks stored as `.none` become `.someday`; returns the count; idempotent.
+- `ProjectSection.noDate` is removed; such tasks are in `.someday`.
+- App: the When picker and the Reschedule menu drop "No date". When the New Task panel has an Inside parent, the first quick choice is "Same as parent" (`.none`) and it is the default; otherwise the default is **Someday**. Labels: a top-level task never shows "No date"; Someday shows "Someday". The Someday list's empty text: "Nothing parked here."
+- Sample data: "Choose bathroom fixtures" becomes Someday.
+
+- [ ] **Step 1: Write failing tests** (FixedClock Mon 21 Dec 2026 10:00):
+  - `topLevelNoneIsSomeday`: `createTask(... schedule: .none, parent: nil)` → stored kind `.someday`; it is in `openTasks(in: .someday)`; `sections(for:)` lists it under `.someday`.
+  - `subtaskNoneFollowsParent`: parent `.date(23 Dec)`, child `.none` → child stored `.none`, `effectiveSchedule(child) == .date(23 Dec)`.
+  - `movedSubtaskBecomesSomeday` (Review Focus 0): parent `.someday` with child `.none`; `move(child, to: Work)` → child kind `.someday`, in `openTasks(in: .someday)`, `isLate == false`.
+  - `normalizeIsIdempotent`: two top-level tasks stored `.none` directly (bypass the service) → `normalizeNoDate() == 2`, then `== 0`; a subtask with `.none` is untouched.
+  - `noNoDateSection`: `ProjectSection.allCases` has no `noDate`.
+- [ ] **Step 2: Run** `swift test`. Expected: FAIL on the new tests.
+- [ ] **Step 3: Implement** core, then app. Call `normalizeNoDate()` on launch after `ensureDefaultProject()`.
+- [ ] **Step 4: Run** `swift test` and build. Expected: all PASS, `** BUILD SUCCEEDED **`, no App warnings. Launch check.
+- [ ] **Step 5: Update the spec** sections listed above and add the owner decision to §22.
+- [ ] **Step 6: Commit** `"Treat no date as Someday"`.
 
 ---
 
@@ -359,6 +396,7 @@ App/Sources/
 ## Done when
 
 - `swift test` passes in `Packages/TrackerCore` (Phase 1 tests and the new suites).
+- No "No date" choice or section remains; tasks without a date show in Someday.
 - `xcodebuild -scheme TaskTracker build` succeeds with no warnings from `App/`.
 - The owner can: create a habit and check in from the sidebar ring; see the ring, "1/3 wk", the habit page heatmap and stats; complete a task and see the check-off effect with the right XP; see level, XP bar, streak and goal dots in the player card; change the daily goal in Settings without changing past days; complete and reopen a project (+50 XP); open the Badges view and earn "First task".
 - Spec §18 and §22 reflect the builder calls in this plan.
