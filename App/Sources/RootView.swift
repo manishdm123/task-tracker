@@ -4,6 +4,7 @@ import TrackerCore
 enum SidebarSelection: Hashable {
     case time(TimeView)
     case project(UUID)
+    case habit(UUID)
 }
 
 struct RootView: View {
@@ -27,6 +28,8 @@ struct RootView: View {
                     TimeListView(view: view, selectedTask: $selectedTask)
                 case .project(let id):
                     ProjectView(id: id, selectedTask: $selectedTask)
+                case .habit(let id):
+                    HabitView(id: id).id(id)
                 case nil:
                     Text("Select a list").foregroundStyle(Theme.muted)
                 }

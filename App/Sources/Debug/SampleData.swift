@@ -56,6 +56,29 @@ enum SampleData {
         let noted = try add("Confirm budget with the architect", .week(containing: today, calendar: cal),
                             note: "Asked for a revised estimate.", via: service(at: yesterday))
         try svc.addNote(to: noted, body: "Estimate arrived. **Over budget** by 8%.")
+        try loadHabits(model: model, context: context)
+    }
+
+    /// "Run" 3/week (one paused week) and "Read" 1/day, with six weeks of check-ins.
+    private static func loadHabits(model: AppModel, context: ModelContext) throws {
+        let cal = model.calendar
+        let now = model.clock.now
+        func service(_ offset: Int) -> HabitService {
+            let date = cal.date(byAdding: .day, value: offset, to: now)!
+            return HabitService(context: context, clock: FixedClock(now: date), calendar: cal)
+        }
+        let run = try service(-42).createHabit(
+            name: "Run", icon: "figure.run", colorHex: "#ef5da8", target: 3, period: .week)
+        let read = try service(-42).createHabit(
+            name: "Read", icon: "book", colorHex: "#3b8cff", target: 1, period: .day)
+        try service(-21).pause(run)
+        try service(-14).resume(run)
+        for offset in -42...(-1) {
+            let i = offset + 42
+            let paused = (-21...(-15)).contains(offset)
+            if !paused, [0, 2, 4].contains(i % 7), i % 11 != 3 { try service(offset).checkIn(run) }
+            if i % 4 != 1 { try service(offset).checkIn(read) }
+        }
     }
 }
 #endif

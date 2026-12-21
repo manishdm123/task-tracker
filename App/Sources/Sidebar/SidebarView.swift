@@ -22,6 +22,10 @@ struct SidebarView: View {
     @State private var showNewProject = false
     @State private var renaming: ProjectInfo?
     @State private var deleting: ProjectInfo?
+    @State private var habits: [HabitInfo] = []
+    @State private var showNewHabit = false
+    @State private var editingHabit: HabitInfo?
+    @State private var archivingHabit: HabitInfo?
 
     private static let symbols: [TimeView: String] = [
         .today: "sun.max.fill", .thisWeek: "calendar", .thisMonth: "calendar.badge.clock",
@@ -78,6 +82,21 @@ struct SidebarView: View {
                     }
                 }
             }
+            Section("Habits") {
+                ForEach(habits) { h in
+                    HabitSidebarRow(info: h) { checkIn(h) }
+                        .tag(SidebarSelection.habit(h.id))
+                        .contextMenu {
+                            Button("Remove one check-in") { mutate(h) { try model.habits.removeCheckIn($0) } }
+                                .disabled(h.count == 0)
+                            Button("Edit…") { editingHabit = h }
+                            Button(h.paused ? "Resume" : "Pause") {
+                                mutate(h) { h.paused ? try model.habits.resume($0) : try model.habits.pause($0) }
+                            }
+                            Button("Archive…", role: .destructive) { archivingHabit = h }
+                        }
+                }
+            }
         }
         .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
@@ -86,14 +105,29 @@ struct SidebarView: View {
             if model.gamificationEnabled { PlayerCard() }
         }
         .safeAreaInset(edge: .bottom) {
-            HStack {
-                Button { showNewProject = true } label: {
-                    Label("New project", systemImage: "plus")
+            HStack(spacing: 12) {
+                Menu {
+                    Button("New project") { showNewProject = true }
+                    Button("New habit") { showNewHabit = true }
+                } label: {
+                    Image(systemName: "plus")
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(Theme.muted)
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("New project or habit")
                 Spacer()
+                if model.gamificationEnabled {
+                    Button { model.showBadges = true } label: { Image(systemName: "trophy") }
+                        .buttonStyle(.plain)
+                        .help("Badges")
+                        .accessibilityLabel("Badges")
+                }
+                SettingsLink { Image(systemName: "gearshape") }
+                    .buttonStyle(.plain)
+                    .help("Settings")
             }
+            .foregroundStyle(Theme.muted)
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
         }
@@ -101,6 +135,22 @@ struct SidebarView: View {
         .completeProjectFlow(item: $completing)
         .sheet(isPresented: $showNewProject) {
             NewProjectSheet { id in selection = .project(id) }
+        }
+        .sheet(isPresented: $showNewHabit) {
+            HabitSheet { id in selection = .habit(id) }
+        }
+        .sheet(item: $editingHabit) {
+            HabitSheet(habitID: $0.id, name: $0.name, icon: $0.icon, colorHex: $0.colorHex,
+                       target: $0.target, period: $0.period)
+        }
+        .confirmationDialog(
+            "Archive \(archivingHabit?.name ?? "habit")?",
+            isPresented: Binding(get: { archivingHabit != nil }, set: { if !$0 { archivingHabit = nil } }),
+            presenting: archivingHabit
+        ) { info in
+            Button("Archive", role: .destructive) { archive(info) }
+        } message: { _ in
+            Text("The habit leaves the sidebar. Its XP stays.")
         }
         .sheet(item: $renaming) { RenameProjectSheet(projectID: $0.id, currentName: $0.name) }
         .confirmationDialog(
@@ -122,6 +172,25 @@ struct SidebarView: View {
         }
     }
 
+    private func mutate(_ info: HabitInfo, _ work: (Habit) throws -> Void) {
+        model.perform {
+            guard let h = try model.habits.habits().first(where: { $0.id == info.id }) else { return }
+            try work(h)
+        }
+    }
+
+    private func checkIn(_ info: HabitInfo) {
+        mutate(info) { try model.habits.checkIn($0) }
+    }
+
+    private func archive(_ info: HabitInfo) {
+        let saved = model.perform {
+            guard let h = try model.habits.habits().first(where: { $0.id == info.id }) else { return }
+            try model.habits.archive(h)
+        }
+        if saved, selection == .habit(info.id) { selection = .time(.today) }
+    }
+
     private func load() {
         do {
             var newCounts: [TimeView: Int] = [:]
@@ -137,6 +206,7 @@ struct SidebarView: View {
             }
             let loaded = try model.service.projects().map(info)
             let done = try model.service.completedProjects().map(info)
+            habits = try model.habits.habits().compactMap { HabitInfo.make($0, model: model, detail: false) }
             counts = newCounts
             projects = loaded
             completedProjects = done
@@ -161,6 +231,23 @@ private struct ProjectSidebarRow: View {
             }
             ProgressPie(fraction: info.fraction, color: Color(hex: info.colorHex))
                 .frame(width: 14, height: 14)
+        }
+    }
+}
+
+private struct HabitSidebarRow: View {
+    let info: HabitInfo
+    let onCheckIn: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            HabitRing(fraction: info.fraction, color: Color(hex: info.colorHex),
+                      paused: info.paused, size: 18, lineWidth: 3, onTap: onCheckIn)
+            Text(info.name).foregroundStyle(Theme.text)
+                .contentShape(Rectangle())
+            Spacer()
+            Text(info.paused ? "paused" : "\(info.count)/\(info.target) \(info.suffix)")
+                .font(.caption).foregroundStyle(Theme.muted)
         }
     }
 }

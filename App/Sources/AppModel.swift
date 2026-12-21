@@ -36,6 +36,8 @@ final class AppModel {
     var lastError: String?
     /// Presents the New Task panel (+ button and ⌘N).
     var showNewTask = false
+    /// Presents the Badges sheet (Task 9).
+    var showBadges = false
 
     private static var storedGamificationEnabled: Bool {
         UserDefaults.standard.object(forKey: "gamificationEnabled") as? Bool ?? true
