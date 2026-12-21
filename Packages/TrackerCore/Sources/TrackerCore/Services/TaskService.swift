@@ -3,6 +3,7 @@ import SwiftData
 
 public enum TaskServiceError: Error, Equatable {
     case cannotDeleteDefault
+    case noteLocked
 }
 
 @MainActor
@@ -83,6 +84,205 @@ public final class TaskService {
         } else {
             context.delete(p)
         }
+        try context.save()
+    }
+}
+
+// MARK: Tasks, queries and notes
+
+extension TaskService {
+    private var today: Day { calendar.today(clock) }
+
+    private func allTasks() throws -> [TaskItem] {
+        try context.fetch(FetchDescriptor<TaskItem>())
+    }
+
+    private func descendants(of t: TaskItem) -> [TaskItem] {
+        (t.children ?? []).flatMap { [$0] + descendants(of: $0) }
+    }
+
+    @discardableResult
+    public func createTask(title: String, schedule: Schedule, project: Project?,
+                           parent: TaskItem?, firstNote: String?,
+                           author: Author = .owner) throws -> TaskItem {
+        let resolved: Project?
+        if let parent { resolved = parent.project } else { resolved = try project ?? ensureDefaultProject() }
+        let siblings = parent.map { $0.children ?? [] }
+            ?? (resolved?.tasks ?? []).filter { $0.parent == nil }
+        let t = TaskItem()
+        t.title = title
+        t.schedule = schedule
+        t.project = resolved
+        t.parent = parent
+        t.createdAt = clock.now
+        t.sortOrder = (siblings.map(\.sortOrder).max() ?? 0) + 1
+        context.insert(t)
+        if let firstNote, !firstNote.isEmpty {
+            let e = NoteEntry()
+            e.task = t
+            e.body = firstNote
+            e.createdAt = clock.now
+            e.authorRaw = author.raw
+            context.insert(e)
+        }
+        try context.save()
+        return t
+    }
+
+    // MARK: Lateness
+
+    public func effectiveSchedule(_ t: TaskItem) -> Schedule {
+        Schedule.effective(own: t.schedule, parent: t.parent.map(effectiveSchedule))
+    }
+
+    public func isLate(_ t: TaskItem) -> Bool {
+        effectiveSchedule(t).isLate(today: today, calendar: calendar)
+    }
+
+    public func daysLate(_ t: TaskItem) -> Int {
+        effectiveSchedule(t).daysLate(today: today, calendar: calendar)
+    }
+
+    // MARK: Mutations
+
+    public func complete(_ t: TaskItem, by author: Author = .owner,
+                         includeOpenChildren: Bool = false) throws {
+        let now = clock.now
+        var targets = [t]
+        if includeOpenChildren { targets += descendants(of: t) }
+        for x in targets where x === t || !x.isCompleted {
+            x.completedAt = now
+            x.completedByRaw = author.raw
+        }
+        try context.save()
+    }
+
+    public func uncomplete(_ t: TaskItem) throws {
+        t.completedAt = nil
+        t.completedByRaw = nil
+        try context.save()
+    }
+
+    public func reschedule(_ t: TaskItem, to s: Schedule) throws {
+        if isLate(t) { t.rescued = true }
+        t.schedule = s
+        try context.save()
+    }
+
+    public func move(_ t: TaskItem, to p: Project) throws {
+        if t.parent != nil { t.parent = nil }
+        t.project = p
+        for d in descendants(of: t) { d.project = p }
+        try context.save()
+    }
+
+    public func delete(_ t: TaskItem) throws {
+        if t.isCompleted {
+            t.archived = true
+        } else {
+            for d in descendants(of: t) {
+                if d.isCompleted {
+                    d.archived = true
+                    d.parent = nil
+                }
+            }
+            for d in descendants(of: t) where !d.isCompleted { context.delete(d) }
+            context.delete(t)
+        }
+        try context.save()
+    }
+
+    // MARK: Queries
+
+    private func firstDayKey(_ t: TaskItem) -> Int {
+        effectiveSchedule(t).firstDay(calendar: calendar)?.key ?? Int.max
+    }
+
+    public func openTasks(in view: TimeView) throws -> [TaskItem] {
+        let day = today
+        return try allTasks()
+            .filter { !$0.isCompleted && !$0.archived }
+            .filter { belongs(effectiveSchedule($0), to: view, today: day, calendar: calendar) }
+            .sorted {
+                let a = firstDayKey($0), b = firstDayKey($1)
+                if a != b { return a < b }
+                if $0.sortOrder != $1.sortOrder { return $0.sortOrder < $1.sortOrder }
+                return $0.createdAt < $1.createdAt
+            }
+    }
+
+    public func sections(for p: Project) -> [(ProjectSection, [TaskItem])] {
+        let day = today
+        let open = (p.tasks ?? []).filter { $0.parent == nil && !$0.isCompleted && !$0.archived }
+        var groups: [ProjectSection: [TaskItem]] = [:]
+        for t in open {
+            groups[projectSection(for: effectiveSchedule(t), today: day, calendar: calendar), default: []].append(t)
+        }
+        return ProjectSection.allCases.compactMap { section in
+            guard let items = groups[section], !items.isEmpty else { return nil }
+            let sorted = items.sorted {
+                let a = firstDayKey($0), b = firstDayKey($1)
+                if a != b { return a < b }
+                if $0.sortOrder != $1.sortOrder { return $0.sortOrder < $1.sortOrder }
+                return $0.createdAt < $1.createdAt
+            }
+            return (section, sorted)
+        }
+    }
+
+    public func completedHistory(for p: Project, limit: Int? = nil) -> [(Day, [TaskItem])] {
+        var done = (p.tasks ?? []).filter { $0.completedAt != nil }
+            .sorted { $0.completedAt! > $1.completedAt! }
+        if let limit { done = Array(done.prefix(max(0, limit))) }
+        var order: [Day] = []
+        var groups: [Day: [TaskItem]] = [:]
+        for t in done {
+            let d = Day(t.completedAt!, calendar: calendar)
+            if groups[d] == nil { order.append(d) }
+            groups[d, default: []].append(t)
+        }
+        return order.map { ($0, groups[$0]!) }
+    }
+
+    public func lateCount(for p: Project) -> Int {
+        (p.tasks ?? []).filter { !$0.isCompleted && !$0.archived && isLate($0) }.count
+    }
+
+    public func progress(for p: Project) -> (done: Int, total: Int) {
+        let live = (p.tasks ?? []).filter { !$0.archived }
+        return (live.filter(\.isCompleted).count, live.count)
+    }
+
+    // MARK: Notes
+
+    @discardableResult
+    public func addNote(to t: TaskItem, body: String, author: Author = .owner) throws -> NoteEntry {
+        let e = NoteEntry()
+        e.task = t
+        e.body = body
+        e.createdAt = clock.now
+        e.authorRaw = author.raw
+        context.insert(e)
+        try context.save()
+        return e
+    }
+
+    public func noteLog(for t: TaskItem) -> [NoteEntry] {
+        (t.notes ?? []).sorted {
+            if $0.createdAt != $1.createdAt { return $0.createdAt > $1.createdAt }
+            return $0.id.uuidString > $1.id.uuidString
+        }
+    }
+
+    public func isEditable(_ e: NoteEntry) -> Bool {
+        let cutoff = Day(e.createdAt, calendar: calendar).adding(days: 1, calendar: calendar).startDate(in: calendar)
+        return clock.now < cutoff
+    }
+
+    public func editNote(_ e: NoteEntry, body: String) throws {
+        guard isEditable(e) else { throw TaskServiceError.noteLocked }
+        e.body = body
+        e.editedAt = clock.now
         try context.save()
     }
 }
