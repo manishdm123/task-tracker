@@ -8,25 +8,36 @@ public struct Schedule: Equatable, Hashable, Sendable {
     public let kind: ScheduleKind
     public let anchor: Day?
 
-    private init(kind: ScheduleKind, anchor: Day?) {
+    private init(raw kind: ScheduleKind, anchor: Day?) {
         self.kind = kind
         self.anchor = anchor
     }
 
+    /// Rebuilds a schedule from a stored pair. Does not normalize the anchor
+    /// (stored anchors are already a Monday or the 1st). Inconsistent pairs become `.none`.
+    public init(kind: ScheduleKind, anchor: Day?) {
+        switch (kind, anchor) {
+        case (.date, .some), (.week, .some), (.month, .some), (.someday, nil), (.none, nil):
+            self.init(raw: kind, anchor: anchor)
+        default:
+            self.init(raw: .none, anchor: nil)
+        }
+    }
+
     public static func date(_ d: Day) -> Schedule {
-        Schedule(kind: .date, anchor: d)
+        Schedule(raw: .date, anchor: d)
     }
 
     public static func week(containing d: Day, calendar: Calendar) -> Schedule {
-        Schedule(kind: .week, anchor: calendar.startOfWeek(d))
+        Schedule(raw: .week, anchor: calendar.startOfWeek(d))
     }
 
     public static func month(containing d: Day, calendar: Calendar) -> Schedule {
-        Schedule(kind: .month, anchor: calendar.startOfMonth(d))
+        Schedule(raw: .month, anchor: calendar.startOfMonth(d))
     }
 
-    public static let someday = Schedule(kind: .someday, anchor: nil)
-    public static let none = Schedule(kind: .none, anchor: nil)
+    public static let someday = Schedule(raw: .someday, anchor: nil)
+    public static let none = Schedule(raw: .none, anchor: nil)
 
     public func firstDay(calendar: Calendar) -> Day? {
         switch kind {

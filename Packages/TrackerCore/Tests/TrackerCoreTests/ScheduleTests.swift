@@ -47,4 +47,25 @@ import Foundation
         #expect(Schedule.effective(own: .someday, parent: .date(x)) == .someday)
         #expect(Schedule.effective(own: .none, parent: nil) == .none)
     }
+
+    @Test func roundTripEveryKind() {
+        let d = Day(year: 2026, month: 12, day: 23)
+        let all: [Schedule] = [
+            .date(d),
+            .week(containing: d, calendar: cal),
+            .month(containing: d, calendar: cal),
+            Schedule.someday,
+            Schedule.none,
+        ]
+        for s in all {
+            #expect(Schedule(kind: s.kind, anchor: s.anchor) == s)
+        }
+    }
+
+    @Test func inconsistentPairsBecomeNone() {
+        let d = Day(year: 2026, month: 12, day: 21)
+        #expect(Schedule(kind: .week, anchor: nil) == Schedule.none)
+        #expect(Schedule(kind: .someday, anchor: d) == Schedule.none)
+        #expect(Schedule(kind: .none, anchor: d) == Schedule.none)
+    }
 }
