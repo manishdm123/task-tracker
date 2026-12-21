@@ -1,0 +1,42 @@
+import SwiftUI
+import SwiftData
+import TrackerCore
+
+@main
+struct TaskTrackerApp: App {
+    private let container: ModelContainer?
+    private let model: AppModel?
+    private let startupError: String?
+
+    init() {
+        let raw = Bundle.main.object(forInfoDictionaryKey: "TrackerCloudKitContainer") as? String
+        let id = (raw?.isEmpty == false) ? raw : nil
+        do {
+            let container = try TrackerStore.makeContainer(inMemory: false, cloudKitContainerID: id)
+            let calendar = TrackerCalendar.make()
+            let service = TaskService(context: container.mainContext, clock: SystemClock(), calendar: calendar)
+            try service.ensureDefaultProject()
+            self.container = container
+            self.model = AppModel(service: service, calendar: calendar)
+            self.startupError = nil
+        } catch {
+            self.container = nil
+            self.model = nil
+            self.startupError = String(describing: error)
+        }
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            if let container, let model {
+                RootView()
+                    .environment(model)
+                    .modelContainer(container)
+            } else {
+                Text("Could not open the task store: \(startupError ?? "unknown error")")
+                    .padding(40)
+            }
+        }
+        .defaultSize(width: 1180, height: 760)
+    }
+}

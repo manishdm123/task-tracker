@@ -21,3 +21,22 @@ A personal macOS productivity app (iPhone later): tasks, projects, habits, gamif
 ## Status
 
 - 2026-12-21: Design approved. Phase 1 plan written. Next: build phase 1.
+
+## Build and run the macOS app
+
+1. Install XcodeGen: `brew install xcodegen`.
+2. Generate the project: `xcodegen generate`. The `.xcodeproj` is not committed.
+3. Build: `xcodebuild -project TaskTracker.xcodeproj -scheme TaskTracker -destination 'platform=macOS' -derivedDataPath build/DerivedData build`.
+
+The app signs ad hoc by default (`CODE_SIGN_IDENTITY: "-"`, no team). It stores data locally and does not sync.
+
+## iCloud sync setup
+
+CloudKit needs a signing team and a provisioning profile. Do these steps in `project.yml`:
+
+1. Set `DEVELOPMENT_TEAM` to your team ID, and set `CODE_SIGN_IDENTITY` to `Apple Development`.
+2. Change `CODE_SIGN_ENTITLEMENTS` to `App/TaskTracker-iCloud.entitlements`.
+3. Set `TRACKER_CLOUDKIT_CONTAINER: iCloud.com.personal.tasktracker`.
+4. Run `xcodegen generate`, then build again.
+
+If the container value is empty, the app opens a local-only store.
