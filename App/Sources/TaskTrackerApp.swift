@@ -39,5 +39,16 @@ struct TaskTrackerApp: App {
             }
         }
         .defaultSize(width: 1180, height: 760)
+        .commands {
+            #if DEBUG
+            if let model, let container {
+                CommandMenu("Debug") {
+                    Button("Load sample data") {
+                        model.perform { try SampleData.load(model: model, context: container.mainContext) }
+                    }
+                }
+            }
+            #endif
+        }
     }
 }

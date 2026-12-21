@@ -1,8 +1,9 @@
 import SwiftUI
 import TrackerCore
 
-private struct ProjectInfo: Identifiable {
+struct ProjectInfo: Identifiable {
     let id: UUID
+    let isDefault: Bool
     let name: String
     let icon: String
     let colorHex: String
@@ -15,6 +16,9 @@ struct SidebarView: View {
     @Binding var selection: SidebarSelection?
     @State private var counts: [TimeView: Int] = [:]
     @State private var projects: [ProjectInfo] = []
+    @State private var showNewProject = false
+    @State private var renaming: ProjectInfo?
+    @State private var deleting: ProjectInfo?
 
     private static let symbols: [TimeView: String] = [
         .today: "sun.max.fill", .thisWeek: "calendar", .thisMonth: "calendar.badge.clock",
@@ -52,13 +56,52 @@ struct SidebarView: View {
                 ForEach(projects) { p in
                     ProjectSidebarRow(info: p)
                         .tag(SidebarSelection.project(p.id))
+                        .contextMenu {
+                            if !p.isDefault {
+                                Button("Rename…") { renaming = p }
+                                Button("Delete", role: .destructive) { deleting = p }
+                            }
+                        }
                 }
             }
         }
         .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
         .background(Theme.sidebar)
+        .safeAreaInset(edge: .bottom) {
+            HStack {
+                Button { showNewProject = true } label: {
+                    Label("New project", systemImage: "plus")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Theme.muted)
+                Spacer()
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+        }
         .task(id: model.revision) { load() }
+        .sheet(isPresented: $showNewProject) {
+            NewProjectSheet { id in selection = .project(id) }
+        }
+        .sheet(item: $renaming) { RenameProjectSheet(projectID: $0.id, currentName: $0.name) }
+        .confirmationDialog(
+            "Delete \(deleting?.name ?? "project")?",
+            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+            presenting: deleting
+        ) { info in
+            Button("Delete", role: .destructive) { delete(info) }
+        } message: { _ in
+            Text("Open tasks move to General. Projects with completed tasks are archived.")
+        }
+    }
+
+    private func delete(_ info: ProjectInfo) {
+        model.perform {
+            guard let p = try model.service.projects().first(where: { $0.id == info.id }) else { return }
+            try model.service.deleteProject(p)
+            if selection == .project(info.id) { selection = .time(.today) }
+        }
     }
 
     private func load() {
@@ -70,7 +113,7 @@ struct SidebarView: View {
             let loaded = try model.service.projects().map { p -> ProjectInfo in
                 let progress = model.service.progress(for: p)
                 return ProjectInfo(
-                    id: p.id, name: p.name, icon: p.icon, colorHex: p.colorHex,
+                    id: p.id, isDefault: p.isDefault, name: p.name, icon: p.icon, colorHex: p.colorHex,
                     late: model.service.lateCount(for: p),
                     fraction: progress.total == 0 ? 0 : Double(progress.done) / Double(progress.total))
             }
@@ -97,22 +140,6 @@ private struct ProjectSidebarRow: View {
             }
             ProgressPie(fraction: info.fraction, color: Color(hex: info.colorHex))
                 .frame(width: 14, height: 14)
-        }
-    }
-}
-
-private struct ProgressPie: View {
-    let fraction: Double
-    let color: Color
-
-    var body: some View {
-        ZStack {
-            Circle().stroke(Theme.line, lineWidth: 2)
-            Circle()
-                .trim(from: 0, to: fraction)
-                .stroke(color, style: StrokeStyle(lineWidth: 7))
-                .rotationEffect(.degrees(-90))
-                .padding(3.5)
         }
     }
 }

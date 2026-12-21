@@ -45,7 +45,7 @@ struct TaskRow: View {
                 chip("checklist", "\(children.filter(\.isCompleted).count)/\(children.count)")
             }
             Spacer(minLength: 8)
-            Text(dateText(late: late))
+            Text(model.scheduleLabel(for: task))
                 .font(.callout)
                 .foregroundStyle(late ? Theme.late : Theme.muted)
         }
@@ -67,28 +67,5 @@ struct TaskRow: View {
         }
         .font(.caption)
         .foregroundStyle(Theme.muted)
-    }
-
-    private func dateText(late: Bool) -> String {
-        let s = model.service.effectiveSchedule(task)
-        if late {
-            let n = model.service.daysLate(task)
-            return n == 1 ? "1 day late" : "\(n) days late"
-        }
-        guard let anchor = s.anchor else { return s.kind == .someday ? "Someday" : "" }
-        let date = anchor.startDate(in: model.calendar)
-        switch s.kind {
-        case .date:
-            let today = model.today
-            let diff = model.calendar.dateComponents(
-                [.day], from: today.startDate(in: model.calendar), to: date).day ?? 0
-            if diff == 0 { return "Today" }
-            if (1..<7).contains(diff) { return model.format(date) { $0.weekday(.abbreviated) } }
-            return model.format(date) { $0.day().month(.abbreviated) }
-        case .week: return "This week"
-        case .month: return model.format(date) { $0.month(.wide) }
-        case .someday: return "Someday"
-        case .none: return ""
-        }
     }
 }

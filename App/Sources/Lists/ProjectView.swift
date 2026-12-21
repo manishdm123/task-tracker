@@ -1,0 +1,250 @@
+import SwiftUI
+import MarkdownUI
+import TrackerCore
+
+private struct ProjectSnapshot {
+    var name = ""
+    var icon = "folder"
+    var colorHex = "#958f86"
+    var notes = ""
+    var notesUpdatedAt: Date?
+    var deadline: Day?
+    var done = 0
+    var total = 0
+    var sections: [(ProjectSection, [TaskItem])] = []
+    var completed: [(Day, [TaskItem])] = []
+    var completedTotal = 0
+}
+
+struct ProjectView: View {
+    @Environment(AppModel.self) private var model
+    let id: UUID
+    @Binding var selectedTask: UUID?
+    @State private var snap: ProjectSnapshot?
+    @State private var editingNotes = false
+    @State private var draft = ""
+    @State private var showAllCompleted = false
+
+    private static let completedLimit = 10
+
+    var body: some View {
+        ScrollView {
+            if let snap {
+                VStack(alignment: .leading, spacing: 14) {
+                    header(snap)
+                    notesCard(snap)
+                    ForEach(snap.sections, id: \.0) { section, tasks in
+                        sectionHeader(section, count: tasks.count)
+                        ForEach(tasks, id: \.id) { task in
+                            TaskTree(task: task, selectedTask: $selectedTask)
+                        }
+                    }
+                    completedSection(snap)
+                }
+                .padding(28)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                Text("Project not found").foregroundStyle(Theme.muted).padding(28)
+            }
+        }
+        .background(Theme.bg)
+        .task(id: LoadKey(id: id, revision: model.revision, all: showAllCompleted)) { load() }
+        .onChange(of: id) { editingNotes = false; showAllCompleted = false }
+    }
+
+    private struct LoadKey: Hashable { let id: UUID; let revision: Int; let all: Bool }
+
+    // MARK: Header
+
+    private func header(_ s: ProjectSnapshot) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 14) {
+                ProgressPie(fraction: s.total == 0 ? 0 : Double(s.done) / Double(s.total),
+                            color: Color(hex: s.colorHex))
+                    .frame(width: 44, height: 44)
+                Image(systemName: s.icon)
+                    .font(.system(size: 22))
+                    .foregroundStyle(Color(hex: s.colorHex))
+                Text(s.name)
+                    .font(.system(size: 28, weight: .bold))
+                    .foregroundStyle(Theme.text)
+            }
+            HStack(spacing: 8) {
+                pill("\(s.done) of \(s.total) done", color: Theme.muted)
+                if let d = s.deadline {
+                    pill("Deadline \(model.format(d.startDate(in: model.calendar)) { $0.day().month(.abbreviated) })",
+                         color: Theme.accent)
+                }
+            }
+        }
+    }
+
+    private func pill(_ text: String, color: Color) -> some View {
+        Text(text)
+            .font(.caption.weight(.medium))
+            .foregroundStyle(color)
+            .padding(.horizontal, 10).padding(.vertical, 4)
+            .background(Capsule().fill(color.opacity(0.12)))
+    }
+
+    // MARK: Notes card
+
+    private func notesCard(_ s: ProjectSnapshot) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Project notes").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                if let at = s.notesUpdatedAt, !editingNotes {
+                    Text("edited \(model.format(at) { $0.day().month(.abbreviated) })")
+                        .font(.caption).foregroundStyle(Theme.muted)
+                }
+                Spacer()
+                if editingNotes {
+                    Button("Cancel") { editingNotes = false }
+                    Button("Save") { saveNotes() }
+                        .keyboardShortcut(.return, modifiers: .command)
+                } else {
+                    Button("Edit") { draft = s.notes; editingNotes = true }
+                }
+            }
+            .buttonStyle(.borderless)
+            .font(.callout)
+            if editingNotes {
+                TextEditor(text: $draft)
+                    .font(.body.monospaced())
+                    .frame(minHeight: 120)
+                    .scrollContentBackground(.hidden)
+                    .padding(6)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(Theme.bg))
+            } else if s.notes.isEmpty {
+                Text("No notes yet. Add the goal, budget, contacts or links.")
+                    .foregroundStyle(Theme.muted)
+            } else {
+                Markdown(s.notes).markdownTheme(.basic)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: Theme.cardRadius).fill(.white))
+        .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Theme.line))
+    }
+
+    // MARK: Sections
+
+    private func title(_ s: ProjectSection) -> String {
+        switch s {
+        case .late: "Late"
+        case .today: "Today"
+        case .thisWeek: "This week"
+        case .thisMonth: "This month"
+        case .later: "Later"
+        case .noDate: "No date"
+        case .someday: "Someday"
+        }
+    }
+
+    private func sectionHeader(_ s: ProjectSection, count: Int) -> some View {
+        HStack(spacing: 6) {
+            Text(title(s).uppercased())
+            Text("\(count)").foregroundStyle(Theme.muted)
+        }
+        .font(.caption.weight(.bold))
+        .foregroundStyle(s == .late ? Theme.late : Theme.muted)
+        .padding(.top, 10)
+    }
+
+    private func completedSection(_ s: ProjectSnapshot) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if !s.completed.isEmpty {
+                Text("COMPLETED")
+                    .font(.caption.weight(.bold)).foregroundStyle(Theme.muted)
+                    .padding(.top, 10)
+                ForEach(s.completed, id: \.0) { day, tasks in
+                    Text(dayLabel(day)).font(.caption).foregroundStyle(Theme.muted).padding(.top, 4)
+                    ForEach(tasks, id: \.id) { task in
+                        VStack(alignment: .leading, spacing: 3) {
+                            TaskRow(task: task, isSelected: selectedTask == task.id)
+                                .onTapGesture { selectedTask = task.id }
+                            if let marks = marks(task) {
+                                Text(marks).font(.caption).foregroundStyle(Theme.muted).padding(.leading, 14)
+                            }
+                        }
+                    }
+                }
+                if !showAllCompleted && s.completedTotal > Self.completedLimit {
+                    Button("Show all (\(s.completedTotal))") { showAllCompleted = true }
+                        .buttonStyle(.borderless).font(.callout)
+                }
+            }
+        }
+    }
+
+    private func marks(_ t: TaskItem) -> String? {
+        var parts: [String] = []
+        if t.rescued { parts.append("rescued") }
+        if let raw = t.completedByRaw, case .agent(let name) = Author(raw: raw) { parts.append("via \(name)") }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    private func dayLabel(_ d: Day) -> String {
+        if d == model.today { return "Today" }
+        if d == model.today.adding(days: -1, calendar: model.calendar) { return "Yesterday" }
+        return model.format(d.startDate(in: model.calendar)) { $0.day().month(.wide) }
+    }
+
+    // MARK: Data
+
+    private func load() {
+        do {
+            guard let p = try model.service.projects(includeArchived: true).first(where: { $0.id == id }) else {
+                snap = nil
+                return
+            }
+            let progress = model.service.progress(for: p)
+            let all = model.service.completedHistory(for: p)
+            let shown = showAllCompleted
+                ? all : model.service.completedHistory(for: p, limit: Self.completedLimit)
+            snap = ProjectSnapshot(
+                name: p.name, icon: p.icon, colorHex: p.colorHex, notes: p.notes,
+                notesUpdatedAt: p.notesUpdatedAt, deadline: p.deadlineKey.flatMap(Day.init(key:)),
+                done: progress.done, total: progress.total,
+                sections: model.service.sections(for: p), completed: shown,
+                completedTotal: all.reduce(0) { $0 + $1.1.count })
+        } catch {
+            model.lastError = String(describing: error)
+        }
+    }
+
+    private func saveNotes() {
+        model.perform {
+            if let p = try model.service.projects(includeArchived: true).first(where: { $0.id == id }) {
+                try model.service.updateProjectNotes(p, notes: draft)
+            }
+        }
+        editingNotes = false
+    }
+}
+
+/// An open task with its open subtasks nested below, indented 30 pt per level.
+struct TaskTree: View {
+    @Environment(AppModel.self) private var model
+    let task: TaskItem
+    @Binding var selectedTask: UUID?
+
+    var body: some View {
+        let _ = model.revision
+        VStack(alignment: .leading, spacing: 6) {
+            TaskRow(task: task, isSelected: selectedTask == task.id)
+                .onTapGesture { selectedTask = task.id }
+            ForEach(openChildren, id: \.id) { child in
+                TaskTree(task: child, selectedTask: $selectedTask)
+                    .padding(.leading, 30)
+            }
+        }
+    }
+
+    private var openChildren: [TaskItem] {
+        (task.children ?? [])
+            .filter { !$0.isCompleted && !$0.archived }
+            .sorted { $0.sortOrder != $1.sortOrder ? $0.sortOrder < $1.sortOrder : $0.createdAt < $1.createdAt }
+    }
+}

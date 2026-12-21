@@ -30,6 +30,9 @@ struct Theme {
     static let rowRadius: CGFloat = 10
     static let checkboxRadius: CGFloat = 5
 
+    /// Fixed palette offered for project colours.
+    static let projectColors = ["#f2b01e", "#ef5da8", "#3b8cff", "#a06cd5", "#b8a27a", "#2fbf71"]
+
     static func color(for view: TimeView) -> Color {
         switch view {
         case .today: Color(hex: "#f2b01e")

@@ -22,7 +22,7 @@ struct RootView: View {
                 case .time(let view):
                     TimeListView(view: view, selectedTask: $selectedTask)
                 case .project(let id):
-                    ProjectPlaceholder(id: id)
+                    ProjectView(id: id, selectedTask: $selectedTask)
                 case nil:
                     Text("Select a list").foregroundStyle(Theme.muted)
                 }
@@ -30,10 +30,16 @@ struct RootView: View {
             .navigationSplitViewColumnWidth(min: 340, ideal: 480)
             .background(Theme.bg)
         } detail: {
-            Text("Select a task")
-                .foregroundStyle(Theme.muted)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Theme.bg)
+            Group {
+                if let selectedTask {
+                    TaskDetailView(id: selectedTask)
+                } else {
+                    Text("Select a task")
+                        .foregroundStyle(Theme.muted)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            .background(Theme.bg)
         }
         .alert("Something went wrong",
                isPresented: Binding(get: { model.lastError != nil },
@@ -43,28 +49,4 @@ struct RootView: View {
             Text(model.lastError ?? "")
         }
     }
-}
-
-/// Stand-in until the project page is built.
-private struct ProjectPlaceholder: View {
-    @Environment(AppModel.self) private var model
-    let id: UUID
-    @State private var name = "Project"
-
-    var body: some View {
-        Text(name)
-            .font(.system(size: 28, weight: .bold))
-            .foregroundStyle(Theme.text)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding(28)
-            .task(id: LoadKey(id: id, revision: model.revision)) {
-                do {
-                    name = try model.service.projects().first { $0.id == id }?.name ?? "Project"
-                } catch {
-                    model.lastError = String(describing: error)
-                }
-            }
-    }
-
-    private struct LoadKey: Hashable { let id: UUID; let revision: Int }
 }
