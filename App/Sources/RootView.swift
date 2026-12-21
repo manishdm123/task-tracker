@@ -51,6 +51,7 @@ struct RootView: View {
         } detail: {
             Group {
                 if let selectedTask {
+                    // `self.` is required: the if-let above shadows selectedTask with a constant.
                     TaskDetailView(id: selectedTask, onSelectTask: { self.selectedTask = $0 })
                         .id(selectedTask)
                 } else {

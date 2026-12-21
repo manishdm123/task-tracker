@@ -17,6 +17,7 @@ struct NewTaskPanel: View {
     @State private var projects: [Project] = []
     @State private var project: Project?
     @State private var parent: TaskItem?
+    @State private var nestable: [(id: UUID, title: String, depth: Int)] = []
     @State private var showWhen = false
     @State private var saveError: String?
     @FocusState private var titleFocused: Bool
@@ -111,18 +112,36 @@ struct NewTaskPanel: View {
     }
 
     private var subtaskMenu: some View {
-        let rows = project.map { model.service.nestableTasks(in: $0) } ?? []
-        return Menu {
-            if rows.isEmpty {
+        Menu {
+            if nestable.isEmpty {
                 Button("No open tasks in \(project?.name ?? "General")") {}.disabled(true)
             }
-            ForEach(rows, id: \.task.id) { row in
-                Button(String(repeating: "   ", count: row.depth) + row.task.title) { parent = row.task }
+            ForEach(nestable, id: \.id) { row in
+                Button(menuTitle(row)) {
+                    do {
+                        if let t = try model.service.task(id: row.id), !t.isGone { parent = t }
+                    } catch {
+                        model.lastError = String(describing: error)
+                    }
+                }
             }
         } label: {
             chipLabel(icon: "arrow.turn.down.right", text: "Add subtask", active: false)
         }
         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        .task(id: NestableKey(project: project?.id, revision: model.revision)) { loadNestable() }
+    }
+
+    private struct NestableKey: Hashable { let project: UUID?; let revision: Int }
+
+    private func menuTitle(_ row: (id: UUID, title: String, depth: Int)) -> String {
+        let t = row.title.count > 40 ? String(row.title.prefix(40)) + "…" : row.title
+        return String(repeating: "↳ ", count: row.depth) + t
+    }
+
+    private func loadNestable() {
+        guard let project else { nestable = []; return }
+        nestable = model.service.nestableTasks(in: project).map { ($0.task.id, $0.task.title, $0.depth) }
     }
 
     private func chip(icon: String, text: String, active: Bool,

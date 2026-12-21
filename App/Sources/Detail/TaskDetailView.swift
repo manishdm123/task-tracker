@@ -8,7 +8,7 @@ private struct DetailSnapshot {
     var scheduleText: String
     var lateText: String?
     var projectName: String?
-    var subtasks: [TaskItem]
+    var subtasks: [SubtaskSnapshot]
 }
 
 struct TaskDetailView: View {
@@ -79,11 +79,11 @@ struct TaskDetailView: View {
             if !subs.isEmpty {
                 HStack(spacing: 6) {
                     Text("SUBTASKS")
-                    Text("\(subs.filter { !$0.isGone && $0.isCompleted }.count)/\(subs.count)")
+                    Text("\(subs.filter(\.isCompleted).count)/\(subs.count)")
                 }
                 .font(.caption.weight(.bold))
                 .foregroundStyle(Theme.muted)
-                ForEach(subs, id: \.id) { SubtaskRow(task: $0, onSelect: onSelectTask) }
+                ForEach(subs) { SubtaskRow(sub: $0, onSelect: onSelectTask) }
             }
             if !snap.isCompleted {
                 Button { model.showNewTask = true } label: {
@@ -131,7 +131,13 @@ struct TaskDetailView: View {
                 title: t.title, isCompleted: t.isCompleted,
                 scheduleText: model.scheduleLabel(for: t), lateText: lateText,
                 projectName: t.project?.name,
-                subtasks: model.service.subtasks(of: t))
+                subtasks: model.service.subtasks(of: t).map { c in
+                    let own = c.schedule != Schedule.none
+                    return SubtaskSnapshot(
+                        id: c.id, title: c.title, isCompleted: c.isCompleted,
+                        scheduleText: own ? model.scheduleLabel(for: c) : nil,
+                        isLate: model.service.isLate(c))
+                })
         } catch {
             model.lastError = String(describing: error)
         }

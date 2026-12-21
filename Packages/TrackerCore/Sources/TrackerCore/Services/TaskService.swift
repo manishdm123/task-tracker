@@ -307,7 +307,7 @@ extension TaskService {
             if $0.sortOrder != $1.sortOrder { return $0.sortOrder < $1.sortOrder }
             return $0.createdAt < $1.createdAt
         }
-        let done = live.filter(\.isCompleted).sorted { $0.completedAt! > $1.completedAt! }
+        let done = live.filter(\.isCompleted).sorted { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }
         return open + done
     }
 
