@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Task Tracker — visual style</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 32px 60px; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; background: #eceef2; color: #1d1d1f; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: #6b6f76; margin: 0 0 24px; font-size: 14px; }
+  .opt { margin-bottom: 36px; cursor: pointer; border-radius: 16px; padding: 14px; border: 2px solid transparent; transition: border-color .15s; }
+  .opt:hover { border-color: #c9ccd3; }
+  .opt.selected { border-color: #0a84ff; background: rgba(10,132,255,.05); }
+  .opt-head { display: flex; align-items: baseline; gap: 12px; margin: 0 0 12px 4px; }
+  .opt-head b { font-size: 16px; }
+  .opt-head span { color: #6b6f76; font-size: 13px; }
+  .letter { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: #1d1d1f; color: #fff; font-size: 13px; font-weight: 700; }
+
+  /* ---------- window ---------- */
+  .win { display: grid; grid-template-columns: 230px 1fr 1.15fr; height: 470px; border-radius: 12px; overflow: hidden; background: var(--bg); color: var(--fg); box-shadow: 0 18px 50px rgba(0,0,0,.18), 0 0 0 .5px rgba(0,0,0,.2); font-size: 13px; position: relative; }
+  .side { background: var(--side); padding: 38px 10px 12px; display: flex; flex-direction: column; gap: 2px; border-right: 1px solid var(--line); overflow: hidden; }
+  .lights { position: absolute; top: 13px; left: 14px; display: flex; gap: 8px; }
+  .lights i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+  .lights i:nth-child(1){background:#ff5f57} .lights i:nth-child(2){background:#febc2e} .lights i:nth-child(3){background:#28c840}
+
+  .player { background: var(--card); border-radius: var(--r); padding: 10px 11px; margin-bottom: 10px; box-shadow: var(--cardsh); }
+  .lvl-row { display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
+  .lvl-badge { display:flex; align-items:center; gap:6px; }
+  .lvl-badge .ic { color: var(--accent); }
+  .xp { font-size: 11px; color: var(--muted); font-weight: 500; }
+  .bar { height: 6px; border-radius: 3px; background: var(--track); margin: 7px 0 9px; overflow: hidden; }
+  .bar b { display: block; height: 100%; width: 64%; background: var(--xpbar); border-radius: 3px; }
+  .meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+  .meta span { display: flex; align-items: center; gap: 4px; }
+  .flame { color: var(--flame); }
+  .dots { display: flex; gap: 4px; align-items:center; }
+  .dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--track); display: block; }
+  .dots i.on { background: var(--accent); }
+
+  .nav { display: flex; align-items: center; gap: 9px; padding: 6px 9px; border-radius: 7px; color: var(--fg); }
+  .nav .ic { color: var(--navic); }
+  .nav .n { margin-left: auto; color: var(--muted); font-size: 12px; }
+  .nav.act { background: var(--sel); color: var(--selfg); }
+  .nav.act .ic, .nav.act .n { color: var(--selfg); }
+  .nav.warn .n { color: var(--warn); font-weight: 600; }
+  .grp { font-size: 11px; font-weight: 600; color: var(--muted); padding: 12px 9px 4px; text-transform: var(--grpcase); letter-spacing: .02em; }
+  .habit { display: flex; align-items: center; gap: 9px; padding: 5px 9px; }
+  .habit .c { margin-left: auto; font-size: 11px; color: var(--muted); }
+
+  .list { padding: 40px 18px 14px; border-right: 1px solid var(--line); overflow: hidden; }
+  .list h2 { font-size: 22px; margin: 0 0 2px; font-weight: 700; display:flex; align-items:center; gap:8px; }
+  .list h2 .ic { color: var(--accent); }
+  .list .date { color: var(--muted); font-size: 12px; margin-bottom: 14px; }
+  .quick { display:flex; align-items:center; gap:8px; border-radius: var(--r); padding: 8px 10px; background: var(--input); color: var(--muted); margin-bottom: 14px; border: 1px solid var(--line); }
+  .quick kbd { margin-left:auto; font: 11px -apple-system, sans-serif; background: var(--track); padding: 1px 6px; border-radius: 4px; color: var(--muted); }
+  .task { display: flex; align-items: flex-start; gap: 10px; padding: 8px 8px; border-radius: 8px; background: var(--taskbg); margin-bottom: var(--taskgap); box-shadow: var(--tasksh); }
+  .task.sub { margin-left: 26px; }
+  .task.sel { background: var(--tasksel); }
+  .chk { width: 17px; height: 17px; border-radius: 50%; border: 1.6px solid var(--chk); flex: none; margin-top: 1px; display:grid; place-items:center; }
+  .chk.done { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .t-title.done { color: var(--muted); text-decoration: line-through; }
+  .chips { display: flex; gap: 6px; margin-top: 4px; }
+  .chip { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 3px; }
+  .chip.rescue { color: var(--accent2); }
+
+  .detail { padding: 40px 22px 14px; overflow: hidden; display: flex; flex-direction: column; }
+  .detail h3 { margin: 0 0 6px; font-size: 18px; }
+  .dchips { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+  .pill { font-size: 11px; padding: 3px 8px; border-radius: 20px; background: var(--pill); color: var(--pillfg); display: flex; align-items: center; gap: 4px; }
+  .entry { border-left: 2px solid var(--line); padding: 0 0 12px 14px; position: relative; }
+  .entry::before { content: ""; position: absolute; left: -5px; top: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  .entry.f::before { background: var(--bg); border: 2px solid var(--accent); width: 4px; height: 4px; }
+  .ts { font-size: 11px; color: var(--muted); margin-bottom: 4px; display: flex; gap: 6px; align-items: center; }
+  .ts .lock { opacity: .7; }
+  .md { line-height: 1.5; }
+  .md code { background: var(--pill); padding: 1px 4px; border-radius: 4px; font-size: 12px; }
+  .md ul { margin: 4px 0 0; padding-left: 18px; }
+  .add { margin-top: auto; border: 1px dashed var(--chk); border-radius: var(--r); padding: 9px 11px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+
+  .ic { width: 15px; height: 15px; flex: none; display: inline-block; vertical-align: middle; }
+  .ic svg { width: 100%; height: 100%; display:block; }
+
+  /* ---------- theme A: native ---------- */
+  .A { --bg:#ffffff; --fg:#1d1d1f; --side:rgba(236,236,241,.92); --line:#e4e4e9; --card:#fff; --cardsh:0 1px 2px rgba(0,0,0,.06); --r:8px;
+       --muted:#86868b; --accent:#0a84ff; --accent2:#ff9f0a; --track:#e5e5ea; --xpbar:#0a84ff; --flame:#ff9f0a; --navic:#0a84ff;
+       --sel:#0a84ff; --selfg:#fff; --warn:#ff9f0a; --input:#f5f5f7; --taskbg:transparent; --taskgap:0; --tasksh:none; --tasksel:#eaf3ff;
+       --chk:#c7c7cc; --pill:#f2f2f7; --pillfg:#3a3a3c; --grpcase:none; }
+  /* ---------- theme B: soft cards ---------- */
+  .B { --bg:#faf8f5; --fg:#2b2a33; --side:#f3efe9; --line:#ebe5dc; --card:#fff; --cardsh:0 2px 10px rgba(80,60,30,.07); --r:12px;
+       --muted:#958f86; --accent:#7c5cff; --accent2:#f2994a; --track:#ece6dd; --xpbar:linear-gradient(90deg,#7c5cff,#c86bff); --flame:#f2994a; --navic:#7c5cff;
+       --sel:#fff; --selfg:#2b2a33; --warn:#f2994a; --input:#fff; --taskbg:#fff; --taskgap:7px; --tasksh:0 1px 6px rgba(80,60,30,.06); --tasksel:#f1ecff;
+       --chk:#cfc6ba; --pill:#f1ecff; --pillfg:#5b42d6; --grpcase:uppercase; }
+  .B .nav.act { box-shadow: 0 1px 6px rgba(80,60,30,.08); }
+  .B .nav.act .ic { color: var(--accent); }
+  .B .list h2 { font-size: 24px; letter-spacing: -.02em; }
+  /* ---------- theme C: dark focus ---------- */
+  .C { --bg:#131417; --fg:#e8e8ea; --side:#0d0e10; --line:#24262b; --card:#1b1d21; --cardsh:none; --r:8px;
+       --muted:#7c7f87; --accent:#3ee08f; --accent2:#ffb547; --track:#2a2d33; --xpbar:linear-gradient(90deg,#3ee08f,#38c6f4); --flame:#ffb547; --navic:#9ea2ab;
+       --sel:#22252b; --selfg:#fff; --warn:#ffb547; --input:#1b1d21; --taskbg:transparent; --taskgap:0; --tasksh:none; --tasksel:#1d2a24;
+       --chk:#4a4e57; --pill:#22252b; --pillfg:#c9ccd3; --grpcase:uppercase; }
+  .C .chk.done { color:#0d0e10; }
+  .C .nav.act .ic { color: var(--accent); }
+</style>
+</head>
+<body>
+<h1>Which visual style fits you best?</h1>
+<p class="sub">Same screen in three styles: sidebar with level and streak, Today list, and a task with notes and follow-ups. Click one to select it. Icons stand in for Apple's SF Symbols, which the real app will use.</p>
+
+<div id="root"></div>
+
+<script>
+const I = {
+  sun:'<path d="M12 4V2M12 22v-2M4 12H2M22 12h-2M5.6 5.6 4.2 4.2M19.8 19.8l-1.4-1.4M5.6 18.4l-1.4 1.4M19.8 4.2l-1.4 1.4"/><circle cx="12" cy="12" r="4"/>',
+  week:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  month:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7 14h2M11 14h2M15 14h2M7 17h2M11 17h2"/>',
+  up:'<path d="M5 12h14M13 6l6 6-6 6"/>',
+  inbox:'<path d="M3 13h5l2 3h4l2-3h5"/><path d="M5 5h14l2 8v6H3v-6z"/>',
+  backlog:'<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/>',
+  done:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+  star:'<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+  flame:'<path d="M12 22c4 0 7-2.7 7-7 0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-2 2-5 5-5 8 0 4.3 3 7 7 7z"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  note:'<path d="M5 3h10l4 4v14H5z"/><path d="M9 12h6M9 16h6M9 8h3"/>',
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  pencil:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  sub:'<path d="M6 4v10a2 2 0 0 0 2 2h10"/><path d="m14 12 4 4-4 4"/>',
+  check:'<path d="m6 12 4 4 8-9"/>',
+  gym:'<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>',
+  book:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/>',
+  drop:'<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+  trophy:'<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4a3 3 0 0 0 4 4M16 6h4a3 3 0 0 1-4 4M10 17h4M9 21h6M12 13v4"/>',
+};
+const ic = (n, sw=2) => `<span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg></span>`;
+const ring = (pct, color, track) => {
+  const r=7, c=2*Math.PI*r;
+  return `<svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="${r}" fill="none" stroke="${track}" stroke-width="3"/><circle cx="9" cy="9" r="${r}" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-dasharray="${c*pct} ${c}" transform="rotate(-90 9 9)"/></svg>`;
+};
+
+function win(theme){
+  const ringc = {A:['#30d158','#0a84ff','#ff9f0a','#e5e5ea'],B:['#2fbf71','#7c5cff','#f2994a','#ece6dd'],C:['#3ee08f','#38c6f4','#ffb547','#2a2d33']}[theme];
+  return `
+  <div class="win ${theme}">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="side">
+      <div class="player">
+        <div class="lvl-row"><span class="lvl-badge">${ic('star')} Level 7</span><span class="xp">340 / 500 XP</span></div>
+        <div class="bar"><b></b></div>
+        <div class="meta"><span><span class="flame">${ic('flame')}</span> 12-day streak</span><span class="dots"><i class="on"></i><i class="on"></i><i></i></span></div>
+      </div>
+      <div class="nav act">${ic('sun')} Today <span class="n">3</span></div>
+      <div class="nav">${ic('week')} This Week <span class="n">5</span></div>
+      <div class="nav">${ic('month')} This Month <span class="n">9</span></div>
+      <div class="nav">${ic('up')} Upcoming <span class="n">4</span></div>
+      <div class="nav">${ic('inbox')} Inbox <span class="n">2</span></div>
+      <div class="nav warn">${ic('backlog')} Backlog <span class="n">2</span></div>
+      <div class="nav">${ic('trophy')} Badges</div>
+      <div class="grp">Habits</div>
+      <div class="habit">${ring(1/3,ringc[0],ringc[3])} ${ic('gym')} Gym <span class="c">1/3 wk</span></div>
+      <div class="habit">${ring(9/20,ringc[1],ringc[3])} ${ic('book')} Read <span class="c">9/20 mo</span></div>
+      <div class="habit">${ring(1,ringc[2],ringc[3])} ${ic('drop')} Water <span class="c">8/8 day</span></div>
+    </div>
+    <div class="list">
+      <h2>${ic('sun')} Today</h2>
+      <div class="date">Monday, 21 December</div>
+      <div class="quick">${ic('plus')} Add a task… "Fix bike this week" <kbd>⌥ Space</kbd></div>
+      <div class="task"><div class="chk done">${ic('check',3)}</div><div><div class="t-title done">Pay rent</div></div></div>
+      <div class="task sel"><div class="chk"></div><div><div class="t-title">Draft project spec</div><div class="chips"><span class="chip">${ic('note')} 2 notes</span><span class="chip">${ic('sub')} 1/2</span></div></div></div>
+      <div class="task sub"><div class="chk done">${ic('check',3)}</div><div class="t-title done">Outline sections</div></div>
+      <div class="task sub"><div class="chk"></div><div class="t-title">Write data model</div></div>
+      <div class="task"><div class="chk"></div><div><div class="t-title">Call dentist</div><div class="chips"><span class="chip rescue">${ic('backlog')} Rescued · +15 XP</span></div></div></div>
+    </div>
+    <div class="detail">
+      <h3>Draft project spec</h3>
+      <div class="dchips"><span class="pill">${ic('cal')} Today</span><span class="pill">${ic('sub')} 2 subtasks</span><span class="pill">${ic('star')} +10 XP</span></div>
+      <div class="entry"><div class="ts">20 Dec, 09:14 <span class="lock">${ic('lock')}</span></div>
+        <div class="md">Scope the <b>task tracker</b> v1.<ul><li>SwiftData + iCloud</li><li>Keep data lean</li></ul></div></div>
+      <div class="entry f"><div class="ts">Today, 16:02 · edited 16:10 <span>${ic('pencil')}</span></div>
+        <div class="md">Reviewer found 5 gaps. Added <code>Upcoming</code> view.</div></div>
+      <div class="add">${ic('plus')} Add follow-up… (Markdown)</div>
+    </div>
+  </div>`;
+}
+
+const opts = [
+  ['A','Native macOS','Looks like a built-in Apple app. Translucent sidebar, system blue, flat list. Calm and familiar.'],
+  ['B','Soft cards','Warm off-white, rounded cards, purple accent. The game layer feels friendlier and more visible.'],
+  ['C','Dark focus','Dark by default, green accent, high contrast. Feels like a pro tool; rings and XP glow.'],
+];
+document.getElementById('root').innerHTML = opts.map(([k,t,d]) => `
+  <div class="opt" data-choice="${k}" onclick="pick(this)">
+    <div class="opt-head"><span class="letter">${k}</span><b>${t}</b><span>${d}</span></div>
+    ${win(k)}
+  </div>`).join('');
+function pick(el){
+  document.querySelectorAll('.opt').forEach(o=>o.classList.remove('selected'));
+  el.classList.add('selected');
+  if (window.toggleSelect) { try { toggleSelect(el); } catch(e){} }
+}
+</script>
+</body>
+</html>

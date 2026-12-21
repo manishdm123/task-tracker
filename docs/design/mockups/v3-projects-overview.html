@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Task Tracker — v3</title>
+<style>
+  * { box-sizing:border-box; }
+  :root { --bg:#faf8f5; --fg:#2b2a33; --side:#f3efe9; --line:#ebe5dc; --muted:#958f86; --accent:#7c5cff; --accent-soft:#f1ecff;
+          --orange:#f2994a; --green:#2fbf71; --blue:#3b8cff; --pink:#ef5da8; --track:#ece6dd; --sh:0 2px 12px rgba(80,60,30,.07); }
+  body { min-width:1120px; margin:0; padding:28px 32px 70px; font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif; background:#e9e6e1; color:var(--fg); }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:#7d776f; margin:0 0 10px; font-size:14px; max-width:980px; }
+  .screen-title { font-size:15px; font-weight:700; margin:34px 0 10px 4px; display:flex; gap:10px; align-items:center; }
+  .screen-title span { font-weight:400; color:#7d776f; font-size:13px; }
+  .num { display:inline-grid; place-items:center; width:22px; height:22px; border-radius:7px; background:var(--fg); color:#fff; font-size:12px; }
+
+  .win { display:grid; grid-template-columns:240px 1fr; height:660px; border-radius:12px; overflow:hidden; background:var(--bg); box-shadow:0 18px 50px rgba(0,0,0,.18),0 0 0 .5px rgba(0,0,0,.2); font-size:13px; position:relative; }
+  .win.three { grid-template-columns:240px 1fr 1fr; }
+  .lights { position:absolute; top:13px; left:14px; display:flex; gap:8px; z-index:3; }
+  .lights i { width:12px; height:12px; border-radius:50%; display:block; }
+  .lights i:nth-child(1){background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+
+  .side { background:var(--side); padding:40px 12px 12px; display:flex; flex-direction:column; gap:1px; border-right:1px solid var(--line); overflow:hidden; }
+  .player { background:#fff; border-radius:12px; padding:11px 12px; margin-bottom:12px; box-shadow:var(--sh); }
+  .lvl-row { display:flex; justify-content:space-between; align-items:center; font-weight:600; }
+  .xp { font-size:11px; color:var(--muted); font-weight:500; }
+  .bar { height:6px; border-radius:3px; background:var(--track); margin:8px 0 9px; overflow:hidden; }
+  .bar b { display:block; height:100%; width:64%; background:linear-gradient(90deg,#7c5cff,#c86bff); border-radius:3px; }
+  .meta { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); align-items:center; }
+  .meta span { display:flex; align-items:center; gap:4px; }
+  .dots { display:flex; gap:4px; } .dots i { width:8px; height:8px; border-radius:50%; background:var(--track); display:block; } .dots i.on { background:var(--accent); }
+  .nav { display:flex; align-items:center; gap:10px; padding:6px 10px; border-radius:8px; }
+  .nav .n { margin-left:auto; color:var(--muted); font-size:12px; }
+  .nav .late { color:var(--orange); font-weight:600; font-size:11px; margin-left:auto; }
+  .nav.act { background:#fff; box-shadow:0 1px 6px rgba(80,60,30,.08); font-weight:600; }
+  .gap { height:10px; }
+  .grp { font-size:11px; font-weight:600; color:var(--muted); padding:8px 10px 3px; text-transform:uppercase; letter-spacing:.04em; }
+  .habit { display:flex; align-items:center; gap:9px; padding:4px 10px; }
+  .habit .c { margin-left:auto; font-size:11px; color:var(--muted); }
+  .side .foot { margin-top:auto; display:flex; justify-content:space-between; color:var(--muted); padding:6px 6px 0; }
+
+  .main { padding:42px 48px 20px; overflow:hidden; position:relative; }
+  .title { display:flex; align-items:center; gap:12px; font-size:28px; font-weight:700; letter-spacing:-.02em; }
+  .title .ic { width:28px; height:28px; }
+  .tdate { color:var(--muted); margin:4px 0 16px 40px; }
+  .section { font-size:12px; font-weight:700; color:var(--accent); border-bottom:1px solid var(--line); padding-bottom:5px; margin:16px 0 8px; display:flex; justify-content:space-between; }
+  .section.late { color:var(--orange); }
+  .section span { color:var(--muted); font-weight:500; }
+  .task { display:flex; align-items:flex-start; gap:11px; padding:8px 12px; border-radius:10px; background:#fff; margin-bottom:6px; box-shadow:0 1px 6px rgba(80,60,30,.05); border:1.5px solid transparent; }
+  .task.sub { margin-left:30px; }
+  .task.sel { background:#f4f0ff; border-color:#c9b9ff; }
+  .task .right { margin-left:auto; font-size:11px; color:var(--muted); white-space:nowrap; }
+  .task .right.l { color:var(--orange); font-weight:600; }
+  .chk { width:17px; height:17px; border-radius:5px; border:1.6px solid #cfc6ba; flex:none; display:grid; place-items:center; margin-top:1px; }
+  .chk.done { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .done-t { color:var(--muted); text-decoration:line-through; }
+  .chips { display:flex; gap:8px; margin-top:3px; }
+  .chip { font-size:11px; color:var(--muted); display:flex; align-items:center; gap:3px; }
+  .ic { width:15px; height:15px; flex:none; display:inline-block; vertical-align:middle; }
+  .ic svg { width:100%; height:100%; display:block; }
+
+  /* project */
+  .pnotes { background:#fff; border-radius:12px; padding:12px 16px; box-shadow:var(--sh); line-height:1.55; margin-bottom:6px; position:relative; }
+  .pnotes .edit { position:absolute; right:12px; top:10px; color:var(--muted); font-size:11px; display:flex; gap:4px; align-items:center; }
+  .pnotes h5 { margin:0 0 4px; font-size:13px; }
+  .pnotes ul { margin:2px 0 0; padding-left:18px; }
+  .pnotes a { color:var(--accent); text-decoration:none; }
+  .prog { display:flex; align-items:center; gap:8px; margin:4px 0 14px 40px; color:var(--muted); }
+  .pill { font-size:11px; padding:3px 9px; border-radius:20px; background:var(--accent-soft); color:#5b42d6; display:inline-flex; gap:4px; align-items:center; }
+  .hist-day { font-size:11px; color:var(--muted); margin:8px 0 3px 2px; font-weight:600; }
+  .hist { display:flex; gap:10px; align-items:center; padding:4px 12px; color:var(--muted); }
+  .hist .chk { width:14px; height:14px; border-radius:4px; }
+  .hist .x { margin-left:auto; font-size:11px; color:#b9a9ff; }
+
+  .msbar { position:absolute; left:50%; transform:translateX(-50%); bottom:18px; background:#2b2a33; color:#fff; border-radius:12px; padding:8px 10px; display:flex; gap:4px; align-items:center; box-shadow:0 10px 30px rgba(0,0,0,.25); z-index:6; font-size:12.5px; }
+  .msbar b { white-space:nowrap; padding:0 10px 0 6px; }
+  .msbar > span { white-space:nowrap; display:flex; align-items:center; gap:5px; padding:5px 9px; border-radius:7px; }
+  .msbar > span:hover { background:#3d3c47; }
+  .msbar .sep { width:1px; height:18px; background:#4a4955; padding:0; }
+
+  /* detail */
+  .detail { padding:42px 24px 16px; border-left:1px solid var(--line); display:flex; flex-direction:column; overflow:hidden; background:#fff; }
+  .detail h3 { margin:0 0 6px; font-size:18px; display:flex; gap:10px; align-items:center; }
+  .dchips { display:flex; gap:6px; margin-bottom:14px; flex-wrap:wrap; }
+  .addf { border:1.5px solid #d9ccff; border-radius:12px; padding:10px 12px; color:var(--muted); display:flex; align-items:center; gap:8px; margin-bottom:16px; background:#fcfbff; }
+  .addf kbd { margin-left:auto; font:11px -apple-system,sans-serif; background:var(--accent-soft); color:#5b42d6; padding:2px 7px; border-radius:5px; }
+  .entry { border-left:2px solid var(--line); padding:0 0 14px 16px; position:relative; }
+  .entry::before { content:""; position:absolute; left:-6px; top:3px; width:10px; height:10px; border-radius:50%; background:var(--accent); }
+  .entry.old::before { background:#fff; border:2px solid #cfc6ba; width:6px; height:6px; }
+  .entry.first::before { background:#fff; border:2px solid var(--accent); width:6px; height:6px; }
+  .ts { font-size:11px; color:var(--muted); margin-bottom:4px; display:flex; gap:6px; align-items:center; }
+  .tag { font-size:10px; padding:1px 6px; border-radius:8px; background:#f3efe9; color:#6c665e; }
+  .tag.p { background:var(--accent-soft); color:#5b42d6; }
+  .md { line-height:1.5; }
+  .md code { background:#f3efe9; padding:1px 4px; border-radius:4px; font-size:12px; }
+
+  /* overview */
+  .seg { display:inline-flex; background:#f3efe9; border-radius:9px; padding:3px; }
+  .seg span { padding:5px 16px; border-radius:7px; font-size:12.5px; color:#6c665e; }
+  .seg span.on { background:#fff; color:var(--fg); font-weight:600; box-shadow:0 1px 4px rgba(80,60,30,.1); }
+  .cols { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:14px 0 14px; }
+  .col { background:#fff; border-radius:12px; padding:12px 14px; box-shadow:var(--sh); }
+  .col h4 { margin:0 0 2px; font-size:13px; display:flex; align-items:center; gap:7px; }
+  .col .cnt { font-size:11.5px; color:var(--muted); margin-bottom:8px; }
+  .col .cnt b { color:var(--fg); }
+  .mini { display:flex; gap:8px; align-items:center; padding:4px 0; border-top:1px solid #f3efe9; font-size:12.5px; }
+  .mini .chk { width:14px; height:14px; border-radius:4px; }
+  .mini .p { margin-left:auto; font-size:10.5px; color:var(--muted); display:flex; align-items:center; gap:4px; }
+  .mini .p i { width:7px; height:7px; border-radius:50%; display:inline-block; }
+  .more { font-size:11.5px; color:var(--accent); padding-top:6px; }
+  .two { display:grid; grid-template-columns:.9fr 1.6fr; gap:12px; }
+  .cardx { background:#fff; border-radius:12px; padding:12px 14px; box-shadow:var(--sh); }
+  .cardx h4 { margin:0 0 8px; font-size:13px; display:flex; justify-content:space-between; }
+  .cardx h4 span { color:var(--muted); font-weight:500; font-size:11.5px; }
+  .lrow { display:flex; align-items:center; gap:8px; padding:5px 0; border-top:1px solid #f3efe9; }
+  .lrow .n { margin-left:auto; color:var(--orange); font-weight:700; }
+  .hrow { display:grid; grid-template-columns:110px 1fr 54px; align-items:center; gap:10px; padding:4px 0; }
+  .hname { display:flex; align-items:center; gap:7px; font-weight:600; font-size:12.5px; }
+  .hname small { display:block; font-weight:400; color:var(--muted); font-size:10.5px; }
+  .heat { display:grid; grid-template-columns:repeat(12,1fr); gap:3px; }
+  .heat i { height:14px; border-radius:3px; display:block; }
+  .pct { text-align:right; font-weight:700; font-size:13px; }
+  .pct small { display:block; color:var(--muted); font-weight:500; font-size:10px; }
+  .legend { display:flex; gap:12px; font-size:10.5px; color:var(--muted); margin-top:6px; }
+  .legend i { display:inline-block; width:9px; height:9px; border-radius:3px; margin-right:4px; vertical-align:-1px; }
+
+  /* check-off demo */
+  .demo { background:#fff; border-radius:12px; box-shadow:0 18px 50px rgba(0,0,0,.12); padding:22px 26px; display:flex; gap:40px; align-items:center; }
+  .demo .task { width:380px; cursor:pointer; font-size:14px; padding:12px 14px; position:relative; transition:background .3s; }
+  .demo .task:hover { background:#faf8ff; }
+  .demo .chk { width:20px; height:20px; transition:all .18s; }
+  .demo .chk svg { width:13px; height:13px; }
+  .demo .task.fin .chk { background:var(--accent); border-color:var(--accent); color:#fff; transform:scale(1.15); }
+  .demo .task.fin .tt { color:var(--muted); text-decoration:line-through; transition:color .3s .1s; }
+  .xpop { position:absolute; left:36px; top:6px; color:var(--accent); font-weight:800; font-size:14px; opacity:0; pointer-events:none; }
+  .demo .task.fin .xpop { animation:pop 1.1s ease-out forwards; }
+  @keyframes pop { 0%{opacity:0;transform:translateY(4px) scale(.8)} 20%{opacity:1;transform:translateY(-8px) scale(1.1)} 100%{opacity:0;transform:translateY(-34px) scale(1)} }
+  .spark { position:absolute; left:20px; top:20px; width:6px; height:6px; border-radius:50%; opacity:0; pointer-events:none; }
+  .demo .task.fin .spark { animation:sp .6s ease-out forwards; }
+  @keyframes sp { 0%{opacity:1;transform:translate(0,0)} 100%{opacity:0;transform:translate(var(--dx),var(--dy))} }
+  .demo .info { color:#6c665e; font-size:13px; line-height:1.6; }
+  .demo .xpb { width:260px; height:8px; background:var(--track); border-radius:4px; overflow:hidden; margin-top:8px; }
+  .demo .xpb b { display:block; height:100%; width:64%; background:linear-gradient(90deg,#7c5cff,#c86bff); transition:width .6s .2s; }
+</style>
+</head>
+<body>
+<h1>v3: Projects, Overview, newest-first notes, multi-select, check-off</h1>
+<p class="sub">Four screens. Soft-cards style, with Things 3 used as inspiration for spacing and calm layout. Tell me what to change.</p>
+
+<div class="screen-title"><span class="num">1</span> Project page <span>Project notes, Late at top, tasks by time, Completed history at bottom. Multi-select active.</span></div>
+<div id="s1"></div>
+
+<div class="screen-title"><span class="num">2</span> Task detail <span>Newest follow-up on top. Original note at the bottom.</span></div>
+<div id="s2"></div>
+
+<div class="screen-title"><span class="num">3</span> Overview <span>Open tasks for Today / Week / Month, late tasks by project, habit history.</span></div>
+<div id="s3"></div>
+
+<div class="screen-title"><span class="num">4</span> Satisfying check-off <span>Click the task below to try it.</span></div>
+<div id="s4"></div>
+
+<script>
+const I = {
+  sun:'<circle cx="12" cy="12" r="4.5" fill="currentColor" stroke="none"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>',
+  week:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  month:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M7 14h2M11 14h2M15 14h2M7 17h2M11 17h2"/>',
+  up:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M10 13l3 2.5-3 2.5"/>',
+  inbox:'<path d="M3 13h5l2 3h4l2-3h5"/><path d="M5 5h14l2 8v6H3v-6z"/>',
+  someday:'<path d="M4 7h16v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M2 3h20v4H2zM10 11h4"/>',
+  done:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+  overview:'<rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/>',
+  star:'<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+  flame:'<path d="M12 22c4 0 7-2.7 7-7 0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-2 2-5 5-5 8 0 4.3 3 7 7 7z"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  note:'<path d="M5 3h10l4 4v14H5z"/><path d="M9 12h6M9 16h6M9 8h3"/>',
+  sub:'<path d="M6 4v10a2 2 0 0 0 2 2h10"/><path d="m14 12 4 4-4 4"/>',
+  check:'<path d="m6 12 4 4 8-9"/>',
+  gym:'<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>',
+  book:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/>',
+  drop:'<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+  moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5z"/>',
+  trophy:'<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4a3 3 0 0 0 4 4M16 6h4a3 3 0 0 1-4 4M10 17h4M9 21h6M12 13v4"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/>',
+  pencil:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  late:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  hammer:'<path d="m14 6 4 4M3 21l9-9M12 4l6 6-3 3-6-6z"/>',
+  code:'<path d="m8 8-4 4 4 4M16 8l4 4-4 4"/>',
+  home:'<path d="M3 11 12 4l9 7v9H3z"/><path d="M9 20v-6h6v6"/>',
+  tray:'<path d="M3 13h5l2 3h4l2-3h5M5 5h14l2 8v6H3v-6z"/>',
+};
+const ic=(n,c='',sw=2)=>`<span class="ic" style="${c?'color:'+c:''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg></span>`;
+const ring=(p,c,s=18)=>{const r=s/2-2,C=2*Math.PI*r;return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}"><circle cx="${s/2}" cy="${s/2}" r="${r}" fill="none" stroke="#ece6dd" stroke-width="3"/><circle cx="${s/2}" cy="${s/2}" r="${r}" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" stroke-dasharray="${C*p} ${C}" transform="rotate(-90 ${s/2} ${s/2})"/></svg>`};
+const pie=(p,c)=>`<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="${c}" stroke-width="1.5"/><path d="M8 8V2.5A5.5 5.5 0 ${p>.5?1:0} 1 ${8+5.5*Math.sin(p*2*Math.PI)} ${8-5.5*Math.cos(p*2*Math.PI)}Z" fill="${c}"/></svg>`;
+const C={today:'#f2b01e',week:'#ef5da8',month:'#3b8cff',up:'#a06cd5',inbox:'#3b8cff',someday:'#b8a27a',over:'#7c5cff',badge:'#f2b01e'};
+const P=[['General','tray','#958f86',.5,1],['Home Renovation','home','#2fbf71',.44,1],['Task Tracker App','code','#7c5cff',.3,0],['Fitness Plan','gym','#ef5da8',.7,0]];
+
+function side(active){
+  const item=(k,ico,label,n,col)=>`<div class="nav ${active===k?'act':''}">${ic(ico,col)} ${label} ${n!==undefined?`<span class="n">${n}</span>`:''}</div>`;
+  return `<div class="side">
+    <div class="player">
+      <div class="lvl-row"><span style="display:flex;gap:6px;align-items:center">${ic('star','#7c5cff')} Level 7</span><span class="xp">340 / 500 XP</span></div>
+      <div class="bar"><b></b></div>
+      <div class="meta"><span>${ic('flame','#f2994a')} 12-day streak</span><span class="dots"><i class="on"></i><i class="on"></i><i></i></span></div>
+    </div>
+    ${item('over','overview','Overview',undefined,C.over)}
+    <div class="gap"></div>
+    ${item('today','sun','Today',4,C.today)}
+    ${item('week','week','This Week',6,C.week)}
+    ${item('month','month','This Month',11,C.month)}
+    ${item('up','up','Upcoming',4,C.up)}
+    ${item('someday','someday','Someday',5,C.someday)}
+    <div class="grp">Projects</div>
+    ${P.map(([n,i,c,p,l])=>`<div class="nav ${active===n?'act':''}">${pie(p,c)} ${n} ${l?'<span class="late">1 late</span>':''}</div>`).join('')}
+    <div class="grp">Habits</div>
+    <div class="habit">${ring(1/3,'#2fbf71')} Gym <span class="c">1/3 wk</span></div>
+    <div class="habit">${ring(9/20,'#3b8cff')} Read <span class="c">9/20 mo</span></div>
+    <div class="habit">${ring(1,'#f2994a')} Water <span class="c">8/8 day</span></div>
+    <div class="foot">${ic('plus')} ${ic('trophy')} ${ic('gear')}</div>
+  </div>`;
+}
+const task=(t,o={})=>`<div class="task ${o.sub?'sub':''} ${o.sel?'sel':''}"><div class="chk ${o.done?'done':''}">${o.done?ic('check','',3):''}</div><div><div class="${o.done?'done-t':''}">${t}</div>${o.chips?`<div class="chips">${o.chips}</div>`:''}</div>${o.right?`<span class="right ${o.late?'l':''}">${o.right}</span>`:''}</div>`;
+
+// screen 1: project
+document.getElementById('s1').innerHTML=`
+<div class="win" style="height:760px"><div class="lights"><i></i><i></i><i></i></div>
+ ${side('Home Renovation')}
+ <div class="main">
+  <div class="title">${pie(.44,'#2fbf71').replace('width="16" height="16"','width="28" height="28"')} Home Renovation</div>
+  <div class="prog"><span class="pill">${ic('done','#5b42d6')} 4 of 9 done</span><span class="pill" style="background:#fff3e6;color:#c4701f">${ic('late','#c4701f')} Deadline 31 Jan</span></div>
+  <div class="pnotes"><span class="edit">${ic('pencil')} Edit</span>
+    <h5>Goal</h5>Finish the kitchen and deck before family visits in <b>February</b>.
+    <ul><li>Budget: <code>€4,000</code> — €1,350 spent</li><li>Contractor: Marco (call after 6pm)</li><li>Paint: <a href="#">colour board</a></li></ul>
+  </div>
+  <div class="section late">Late <span>1</span></div>
+  ${task('Get 3 paint quotes',{right:'3 days late',late:1,sel:1,chips:`<span class="chip">${ic('note')} 2 notes</span>`})}
+  <div class="section">This week <span>2</span></div>
+  ${task('Buy primer and rollers',{right:'Wed',sel:1})}
+  ${task('Measure kitchen walls',{right:'This week',sel:1,chips:`<span class="chip">${ic('sub')} 1/3</span>`})}
+  <div class="section">Later <span>2</span></div>
+  ${task('Sand and oil the deck',{right:'January'})}
+  ${task('Book electrician',{right:'12 Jan'})}
+  <div class="section" style="color:var(--muted)">Completed <span>4 · show all</span></div>
+  <div class="hist-day">Yesterday</div>
+  <div class="hist"><div class="chk done">${ic('check','',3)}</div>Remove old tiles<span class="x">+10 XP</span></div>
+  <div class="hist-day">15 December</div>
+  <div class="hist"><div class="chk done">${ic('check','',3)}</div>Choose cabinet colour<span class="x">+15 XP · rescued</span></div>
+  <div class="hist"><div class="chk done">${ic('check','',3)}</div>Order sample tiles<span class="x">+10 XP</span></div>
+
+  <div class="msbar"><b>3 selected</b>
+    <span>${ic('sun','#f2b01e')} Today</span><span>${ic('week','#ef5da8')} This week</span><span>${ic('month','#3b8cff')} Date…</span>
+    <span class="sep"></span><span>${ic('folder')} Move</span><span>${ic('someday','#d9c39a')} Someday</span><span>${ic('check')} Complete</span><span>${ic('trash')}</span>
+  </div>
+ </div>
+</div>`;
+
+// screen 2: task detail
+document.getElementById('s2').innerHTML=`
+<div class="win three" style="height:600px"><div class="lights"><i></i><i></i><i></i></div>
+ ${side('Home Renovation')}
+ <div class="main" style="padding:42px 28px 16px">
+  <div class="title" style="font-size:22px">${pie(.44,'#2fbf71')} Home Renovation</div>
+  <div class="section late" style="margin-top:22px">Late <span>1</span></div>
+  ${task('Get 3 paint quotes',{right:'3 days late',late:1,sel:1})}
+  <div class="section">This week <span>2</span></div>
+  ${task('Buy primer and rollers',{right:'Wed'})}
+  ${task('Measure kitchen walls',{right:'This week'})}
+ </div>
+ <div class="detail">
+  <h3><div class="chk"></div> Get 3 paint quotes</h3>
+  <div class="dchips"><span class="pill" style="background:#fff3e6;color:#c4701f">${ic('late','#c4701f')} Was due 18 Dec · 3 days late</span><span class="pill">${ic('folder','#5b42d6')} Home Renovation</span><span class="pill">${ic('star','#5b42d6')} +15 XP if done</span></div>
+  <div class="addf">${ic('plus')} Add follow-up… (Markdown) <kbd>⌘↩</kbd></div>
+  <div class="entry"><div class="ts">Today, 16:02 <span class="tag">edited 16:10</span> ${ic('pencil')}</div>
+    <div class="md">Second quote in: <b>€640</b>. Waiting on the third.</div></div>
+  <div class="entry old"><div class="ts">19 Dec, 11:30 ${ic('lock')}</div>
+    <div class="md">Called PaintPro — quote <b>€720</b>, includes primer.</div></div>
+  <div class="entry first"><div class="ts">16 Dec, 09:14 ${ic('lock')} <span class="tag p">original note</span></div>
+    <div class="md">Need quotes for kitchen + hallway.<br>Ask for <code>low-VOC</code> paint.</div></div>
+ </div>
+</div>`;
+
+// screen 3: overview
+const heat=(arr,col)=>`<div class="heat">${arr.map(v=>`<i style="background:${v<0?'repeating-linear-gradient(45deg,#e4e4e4 0 3px,#f7f7f7 3px 6px)':v===0?'#f0ebe4':col};opacity:${v<=0?1:(0.35+0.65*v)}"></i>`).join('')}</div>`;
+const H=[['Gym','gym','3× / week','#2fbf71',[1,.66,1,1,.33,1,-1,-1,1,.66,1,.33],'75%','best 4 wk'],['Read','book','20× / month','#3b8cff',[.8,.9,1,1,.7,.85,.6,1,1,.95,1,.45],'83%','best 3 mo'],['Water','drop','8× / day','#f2994a',[1,1,.9,1,.8,1,1,.95,1,1,.85,1],'94%','best 41 d'],['Meditate','moon','4× / week','#a06cd5',[0,.25,.5,.5,.75,.5,1,.75,1,1,.75,.5],'58%','best 2 wk']];
+const mini=(t,p,c)=>`<div class="mini"><div class="chk"></div>${t}<span class="p"><i style="background:${c}"></i>${p}</span></div>`;
+document.getElementById('s3').innerHTML=`
+<div class="win" style="height:700px"><div class="lights"><i></i><i></i><i></i></div>
+ ${side('over')}
+ <div class="main" style="padding-top:40px">
+  <div style="display:flex;justify-content:space-between;align-items:flex-end">
+   <div><div class="title">${ic('overview',C.over)} Overview</div><div class="tdate" style="margin-bottom:0">Monday, 21 December</div></div>
+   <div class="seg"><span class="on">Now</span><span>History</span></div>
+  </div>
+  <div class="cols">
+   <div class="col"><h4>${ic('sun',C.today)} Today</h4><div class="cnt"><b>3 open</b> · 1 done · goal ●●○</div>
+     ${mini('Draft project spec','Task Tracker','#7c5cff')}${mini('Call dentist','General','#958f86')}${mini('Leg day','Fitness Plan','#ef5da8')}</div>
+   <div class="col"><h4>${ic('week',C.week)} This Week</h4><div class="cnt"><b>6 open</b> · 5 done</div>
+     ${mini('Buy primer and rollers','Home Reno','#2fbf71')}${mini('Measure kitchen walls','Home Reno','#2fbf71')}${mini('Fix bike','General','#958f86')}${mini('Write data model','Task Tracker','#7c5cff')}<div class="more">+2 more</div></div>
+   <div class="col"><h4>${ic('month',C.month)} This Month</h4><div class="cnt"><b>11 open</b> · 14 done</div>
+     ${mini('Book flights for March','General','#958f86')}${mini('Renew passport','General','#958f86')}${mini('Ship v1 build','Task Tracker','#7c5cff')}${mini('Sand the deck','Home Reno','#2fbf71')}<div class="more">+7 more</div></div>
+  </div>
+  <div class="two">
+   <div class="cardx"><h4>Late, by project <span>2 total</span></h4>
+     <div class="lrow">${pie(.5,'#958f86')} General<span class="n">1</span></div>
+     <div class="lrow">${pie(.44,'#2fbf71')} Home Renovation<span class="n">1</span></div>
+     <div class="lrow" style="color:var(--muted)">${pie(.3,'#7c5cff')} Task Tracker App<span class="n" style="color:var(--green)">0</span></div>
+     <div class="lrow" style="color:var(--muted)">${pie(.7,'#ef5da8')} Fitness Plan<span class="n" style="color:var(--green)">0</span></div>
+     <div style="font-size:11px;color:var(--muted);margin-top:6px">Complete a late task: +15 XP rescue bonus.</div>
+   </div>
+   <div class="cardx"><h4>Habits · last 12 weeks <span>% of periods hit</span></h4>
+     ${H.map(([n,i,t,c,a,p,b])=>`<div class="hrow"><div class="hname">${ic(i,c)}<div>${n}<small>${t}</small></div></div>${heat(a,c)}<div class="pct">${p}<small>${b}</small></div></div>`).join('')}
+     <div class="legend"><span><i style="background:#f0ebe4"></i>Missed</span><span><i style="background:repeating-linear-gradient(45deg,#ddd 0 2px,#f5f5f5 2px 4px)"></i>Paused</span><span>Darker = closer to target</span></div>
+   </div>
+  </div>
+  <div style="font-size:11.5px;color:var(--muted);margin-top:10px">"History" tab: the earlier stats (tasks done per day, XP, goal days) for week / month / year.</div>
+ </div>
+</div>`;
+
+// screen 4: check-off demo
+const sparks=[[-26,-22,'#7c5cff'],[24,-26,'#f2994a'],[30,8,'#2fbf71'],[-30,10,'#ef5da8'],[0,-34,'#3b8cff'],[-14,26,'#f2b01e']];
+document.getElementById('s4').innerHTML=`
+<div class="demo">
+  <div class="task" id="demo"><div class="chk">${ic('check','',3)}</div><div class="tt">Buy primer and rollers</div><span class="xpop">+10 XP</span>
+    ${sparks.map(([x,y,c])=>`<span class="spark" style="--dx:${x}px;--dy:${y}px;background:${c}"></span>`).join('')}</div>
+  <div class="info"><b>On complete:</b> box fills and pops, confetti dots burst, "+10 XP" floats up,<br>a soft click sound plays, and the sidebar XP bar grows.<br>The task then slides into Completed after 1 second.<div class="xpb"><b id="xpb"></b></div><span style="font-size:11px">Click the task again to reset.</span></div>
+</div>`;
+const d=document.getElementById('demo');
+d.querySelector('.chk').style.color='transparent';
+d.addEventListener('click',()=>{const on=d.classList.toggle('fin');d.querySelector('.chk').style.color=on?'#fff':'transparent';document.getElementById('xpb').style.width=on?'66%':'64%';});
+</script>
+</body>
+</html>
