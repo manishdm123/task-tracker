@@ -6,6 +6,7 @@ public enum TaskServiceError: Error, Equatable {
     case noteLocked
     case invalidParent
     case emptyTitle
+    case cannotCompleteDefault
 }
 
 @MainActor
@@ -74,6 +75,7 @@ public final class TaskService {
     public func projects(includeArchived: Bool = false) throws -> [Project] {
         try context.fetch(FetchDescriptor<Project>())
             .filter { includeArchived || !$0.archived }
+            .filter { $0.completedAt == nil }
             .sorted {
                 if $0.isDefault != $1.isDefault { return $0.isDefault }
                 if $0.sortOrder != $1.sortOrder { return $0.sortOrder < $1.sortOrder }
@@ -112,6 +114,45 @@ public final class TaskService {
         } else {
             context.delete(p)
         }
+        try commit()
+    }
+}
+
+public enum OpenTaskChoice {
+    case complete
+    case move(to: Project)
+}
+
+extension TaskService {
+    /// Completed projects, newest first.
+    public func completedProjects() throws -> [Project] {
+        try context.fetch(FetchDescriptor<Project>())
+            .filter { $0.completedAt != nil }
+            .sorted { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }
+    }
+
+    public func completeProject(_ p: Project, openTasks: OpenTaskChoice) throws {
+        if p.isDefault { throw TaskServiceError.cannotCompleteDefault }
+        let open = (p.tasks ?? []).filter { !$0.isCompleted && !$0.archived }
+        switch openTasks {
+        case .complete:
+            for t in open { try stampComplete(t, by: .owner, includeOpenChildren: false) }
+        case .move(let target):
+            let moving = open
+            for t in moving {
+                t.project = target
+                // A parent that stays behind (completed) must not keep an open child.
+                if let parent = t.parent, !moving.contains(where: { $0 === parent }) { t.parent = nil }
+            }
+        }
+        p.completedAt = clock.now
+        p.earnedXP = XPRules.project
+        try commit()
+    }
+
+    public func reopenProject(_ p: Project) throws {
+        p.completedAt = nil
+        p.earnedXP = 0
         try commit()
     }
 }
@@ -206,19 +247,28 @@ extension TaskService {
 
     public func complete(_ t: TaskItem, by author: Author = .owner,
                          includeOpenChildren: Bool = false) throws {
+        try stampComplete(t, by: author, includeOpenChildren: includeOpenChildren)
+        try commit()
+    }
+
+    /// Completes open tasks and freezes each one's XP. Judges lateness per task
+    /// before `completedAt` is set. Tasks already completed are left alone.
+    private func stampComplete(_ t: TaskItem, by author: Author, includeOpenChildren: Bool) throws {
         let now = clock.now
         var targets = [t]
         if includeOpenChildren { targets += descendants(of: t) }
-        for x in targets where x === t || !x.isCompleted {
+        for x in targets where !x.isCompleted {
+            let wasLate = isLate(x)
+            x.earnedXP = XPRules.taskXP(isSubtask: x.parent != nil, wasLate: wasLate, rescued: x.rescued)
             x.completedAt = now
             x.completedByRaw = author.raw
         }
-        try commit()
     }
 
     public func uncomplete(_ t: TaskItem) throws {
         t.completedAt = nil
         t.completedByRaw = nil
+        t.earnedXP = 0
         try commit()
     }
 
@@ -226,6 +276,20 @@ extension TaskService {
         if !t.isCompleted && isLate(t) { t.rescued = true }
         t.schedule = (s == .none && t.parent == nil) ? .someday : s
         try commit()
+    }
+
+    /// For completed tasks with no stored XP, sets XP from the current rules.
+    /// Lateness cannot be known after the fact, so only `rescued` counts.
+    /// Returns how many changed; running it again returns 0.
+    @discardableResult
+    public func backfillEarnedXP() throws -> Int {
+        let stale = try allTasks().filter { $0.isCompleted && $0.earnedXP == 0 }
+        guard !stale.isEmpty else { return 0 }
+        for t in stale {
+            t.earnedXP = XPRules.taskXP(isSubtask: t.parent != nil, wasLate: false, rescued: t.rescued)
+        }
+        try commit()
+        return stale.count
     }
 
     public func move(_ t: TaskItem, to p: Project) throws {
