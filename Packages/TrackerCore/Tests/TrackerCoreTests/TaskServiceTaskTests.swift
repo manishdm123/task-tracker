@@ -215,4 +215,53 @@ struct TaskServiceTaskTests {
         #expect(svc.isLate(lateSub))
         #expect(!(try svc.openTasks(in: .today)).contains { $0 === lateSub })
     }
+
+    @Test func subtasksOrderOpenThenCompleted() throws {
+        let (svc, _) = try makeService()
+        let g = try svc.ensureDefaultProject()
+        let p = try svc.createTask(title: "P", schedule: .none, project: g, parent: nil, firstNote: nil)
+        let a = try svc.createTask(title: "a", schedule: .none, project: nil, parent: p, firstNote: nil)
+        let b = try svc.createTask(title: "b", schedule: .none, project: nil, parent: p, firstNote: nil)
+        let c = try svc.createTask(title: "c", schedule: .none, project: nil, parent: p, firstNote: nil)
+        let e = try svc.createTask(title: "e", schedule: .none, project: nil, parent: p, firstNote: nil)
+        let gone = try svc.createTask(title: "gone", schedule: .none, project: nil, parent: p, firstNote: nil)
+        _ = try svc.createTask(title: "grand", schedule: .none, project: nil, parent: a, firstNote: nil)
+        let early = FixedClock(now: at(21, 11))
+        let late = FixedClock(now: at(21, 12))
+        try TaskService(context: svc.context, clock: early, calendar: cal).complete(a)
+        try TaskService(context: svc.context, clock: late, calendar: cal).complete(c)
+        try svc.complete(gone)
+        try svc.delete(gone)
+        let titles = svc.subtasks(of: p).map(\.title)
+        #expect(titles == ["b", "e", "c", "a"])
+        _ = (b, e)
+    }
+
+    @Test func nestableTasksTreeOrder() throws {
+        let (svc, _) = try makeService()
+        let g = try svc.ensureDefaultProject()
+        let other = try svc.createProject(name: "O", icon: "folder", colorHex: "#fff")
+        func mk(_ t: String, _ parent: TaskItem? = nil, in p: Project? = nil) throws -> TaskItem {
+            try svc.createTask(title: t, schedule: .none, project: p, parent: parent, firstNote: nil)
+        }
+        let a = try mk("a", in: g)
+        let a1 = try mk("a1", a)
+        _ = try mk("a1x", a1)
+        let a2 = try mk("a2", a)
+        let done = try mk("done", in: g)
+        let orphan = try mk("orphan", done)
+        orphan.sortOrder = 10
+        let b = try mk("b", in: g)
+        let doneKid = try mk("doneKid", b)
+        let dkc = try mk("doneKidChild", doneKid)
+        dkc.sortOrder = 11
+        try svc.complete(doneKid)
+        let arch = try mk("arch", in: g)
+        try svc.complete(arch); try svc.delete(arch)
+        _ = try mk("elsewhere", in: other)
+        try svc.complete(done)
+        _ = a2
+        let rows = svc.nestableTasks(in: g).map { "\($0.depth):\($0.task.title)" }
+        #expect(rows == ["0:a", "1:a1", "2:a1x", "1:a2", "0:b", "0:orphan", "0:doneKidChild"])
+    }
 }

@@ -300,6 +300,41 @@ extension TaskService {
         }
     }
 
+    /// Direct, non-archived children: open ones by sortOrder, then completed ones newest first.
+    public func subtasks(of t: TaskItem) -> [TaskItem] {
+        let live = (t.children ?? []).filter { !$0.archived }
+        let open = live.filter { !$0.isCompleted }.sorted {
+            if $0.sortOrder != $1.sortOrder { return $0.sortOrder < $1.sortOrder }
+            return $0.createdAt < $1.createdAt
+        }
+        let done = live.filter(\.isCompleted).sorted { $0.completedAt! > $1.completedAt! }
+        return open + done
+    }
+
+    /// Open, non-archived tasks of a project in tree order, for choosing a parent.
+    /// Top-level tasks follow the same rule as `sections(for:)`.
+    public func nestableTasks(in p: Project) -> [(task: TaskItem, depth: Int)] {
+        let tasks = p.tasks ?? []
+        let top = tasks.filter { t in
+            guard !t.isCompleted && !t.archived else { return false }
+            guard let parent = t.parent else { return true }
+            return parent.isCompleted || parent.archived || parent.project !== p
+        }
+        func order(_ a: TaskItem, _ b: TaskItem) -> Bool {
+            if a.sortOrder != b.sortOrder { return a.sortOrder < b.sortOrder }
+            return a.createdAt < b.createdAt
+        }
+        var rows: [(task: TaskItem, depth: Int)] = []
+        func walk(_ t: TaskItem, _ depth: Int) {
+            rows.append((t, depth))
+            for c in (t.children ?? []).filter({ !$0.isCompleted && !$0.archived }).sorted(by: order) {
+                walk(c, depth + 1)
+            }
+        }
+        for t in top.sorted(by: order) { walk(t, 0) }
+        return rows
+    }
+
     public func completedHistory(for p: Project, limit: Int? = nil) -> [(Day, [TaskItem])] {
         var done = (p.tasks ?? []).filter { $0.completedAt != nil && !$0.archived }
             .sorted { $0.completedAt! > $1.completedAt! }
