@@ -7,6 +7,7 @@ struct NoteLogView: View {
     let task: TaskItem
     @State private var entries: [NoteEntry] = []
     @State private var draft = ""
+    @FocusState private var draftFocused: Bool
 
     private var trimmed: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -15,6 +16,7 @@ struct NoteLogView: View {
             VStack(alignment: .leading, spacing: 8) {
                 ZStack(alignment: .topLeading) {
                     TextEditor(text: $draft)
+                        .focused($draftFocused)
                         .scrollContentBackground(.hidden)
                         .frame(minHeight: 70)
                     if draft.isEmpty {
@@ -27,7 +29,7 @@ struct NoteLogView: View {
                 HStack {
                     Spacer()
                     Button("Add") { add() }
-                        .keyboardShortcut(.return, modifiers: .command)
+                        .keyboardShortcut(draftFocused ? KeyboardShortcut(.return, modifiers: .command) : nil)
                         .disabled(trimmed.isEmpty)
                 }
             }
@@ -49,8 +51,8 @@ struct NoteLogView: View {
     private func add() {
         let body = trimmed
         guard !body.isEmpty else { return }
-        model.perform { _ = try model.service.addNote(to: task, body: body) }
-        draft = ""
+        // Keep the draft when the save failed.
+        if model.perform({ _ = try model.service.addNote(to: task, body: body) }) { draft = "" }
     }
 }
 
@@ -60,6 +62,7 @@ private struct NoteEntryView: View {
     let isOriginal: Bool
     @State private var editing = false
     @State private var draft = ""
+    @FocusState private var editorFocused: Bool
 
     var body: some View {
         let _ = model.revision
@@ -79,6 +82,7 @@ private struct NoteEntryView: View {
                     Button {
                         draft = entry.body
                         editing = true
+                        editorFocused = true
                     } label: { Image(systemName: "pencil") }
                         .buttonStyle(.borderless)
                         .foregroundStyle(Theme.muted)
@@ -90,6 +94,7 @@ private struct NoteEntryView: View {
             }
             if editing {
                 TextEditor(text: $draft)
+                    .focused($editorFocused)
                     .scrollContentBackground(.hidden)
                     .frame(minHeight: 70)
                     .padding(6)
@@ -98,7 +103,7 @@ private struct NoteEntryView: View {
                     Spacer()
                     Button("Cancel") { editing = false }
                     Button("Save") { save() }
-                        .keyboardShortcut(.return, modifiers: .command)
+                        .keyboardShortcut(editorFocused ? KeyboardShortcut(.return, modifiers: .command) : nil)
                         .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 .buttonStyle(.borderless)
@@ -122,7 +127,7 @@ private struct NoteEntryView: View {
 
     private func save() {
         let body = draft
-        model.perform { try model.service.editNote(entry, body: body) }
-        editing = false
+        // Keep the editor and draft open when the save failed.
+        if model.perform({ try model.service.editNote(entry, body: body) }) { editing = false }
     }
 }

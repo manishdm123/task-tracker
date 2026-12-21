@@ -82,13 +82,13 @@ struct NewProjectSheet: View {
     private func create() {
         guard !trimmed.isEmpty else { return }
         var created: UUID?
-        model.perform {
-            let p = try model.service.createProject(name: trimmed, icon: icon, colorHex: colorHex)
-            created = p.id
-            if hasDeadline {
-                try model.service.setProjectDeadline(p, Day(deadline, calendar: model.calendar))
-            }
+        let deadlineDay = hasDeadline ? Day(deadline, calendar: model.calendar) : nil
+        let saved = model.perform {
+            created = try model.service.createProject(
+                name: trimmed, icon: icon, colorHex: colorHex, deadline: deadlineDay).id
         }
+        // Keep the sheet open when the save failed.
+        guard saved else { return }
         if let created { onCreated(created) }
         dismiss()
     }
@@ -128,11 +128,11 @@ struct RenameProjectSheet: View {
 
     private func save() {
         guard !trimmed.isEmpty else { return }
-        model.perform {
+        let saved = model.perform {
             if let p = try model.service.projects().first(where: { $0.id == projectID }) {
                 try model.service.renameProject(p, to: trimmed)
             }
         }
-        dismiss()
+        if saved { dismiss() }
     }
 }

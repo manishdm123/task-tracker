@@ -24,6 +24,7 @@ struct ProjectView: View {
     @State private var editingNotes = false
     @State private var draft = ""
     @State private var showAllCompleted = false
+    @FocusState private var notesFocused: Bool
 
     private static let completedLimit = 10
 
@@ -102,15 +103,16 @@ struct ProjectView: View {
                 if editingNotes {
                     Button("Cancel") { editingNotes = false }
                     Button("Save") { saveNotes() }
-                        .keyboardShortcut(.return, modifiers: .command)
+                        .keyboardShortcut(notesFocused ? KeyboardShortcut(.return, modifiers: .command) : nil)
                 } else {
-                    Button("Edit") { draft = s.notes; editingNotes = true }
+                    Button("Edit") { draft = s.notes; editingNotes = true; notesFocused = true }
                 }
             }
             .buttonStyle(.borderless)
             .font(.callout)
             if editingNotes {
                 TextEditor(text: $draft)
+                    .focused($notesFocused)
                     .font(.body.monospaced())
                     .frame(minHeight: 120)
                     .scrollContentBackground(.hidden)
@@ -216,12 +218,13 @@ struct ProjectView: View {
     }
 
     private func saveNotes() {
-        model.perform {
+        let saved = model.perform {
             if let p = try model.service.projects(includeArchived: true).first(where: { $0.id == id }) {
                 try model.service.updateProjectNotes(p, notes: draft)
             }
         }
-        editingNotes = false
+        // Keep the editor and draft open when the save failed.
+        if saved { editingNotes = false }
     }
 }
 
@@ -234,7 +237,8 @@ struct TaskTree: View {
     var body: some View {
         let _ = model.revision
         VStack(alignment: .leading, spacing: 6) {
-            TaskRow(task: task, isSelected: selectedTask == task.id)
+            TaskRow(task: task, isSelected: selectedTask == task.id,
+                    onDeleted: { if selectedTask == task.id { selectedTask = nil } })
                 .onTapGesture { selectedTask = task.id }
             ForEach(openChildren, id: \.id) { child in
                 TaskTree(task: child, selectedTask: $selectedTask)

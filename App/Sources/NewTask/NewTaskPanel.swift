@@ -1,11 +1,9 @@
 import SwiftUI
-import SwiftData
 import TrackerCore
 
 /// The one place to add a task (spec 9.2).
 struct NewTaskPanel: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
 
     /// Open project when the sidebar shows one.
@@ -28,7 +26,7 @@ struct NewTaskPanel: View {
     }
     private var when: Schedule { manualWhen ?? parsed.schedule ?? Schedule.none }
     private var finalTitle: String {
-        (parsed.schedule != nil ? parsed.title : title).trimmingCharacters(in: .whitespacesAndNewlines)
+        (manualWhen == nil && parsed.schedule != nil ? parsed.title : title).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     var body: some View {
@@ -118,32 +116,15 @@ struct NewTaskPanel: View {
     }
 
     private var whenLabel: String {
-        let cal = model.calendar, today = model.today
-        switch when.kind {
-        case .none: return "No date"
-        case .someday: return "Someday"
-        case .date:
-            guard let a = when.anchor else { return "No date" }
-            if a == today { return "Today" }
-            if a == today.adding(days: 1, calendar: cal) { return "Tomorrow" }
-            return model.format(a.startDate(in: cal)) { $0.day().month(.abbreviated) }
-        case .week:
-            return when.anchor == cal.startOfWeek(today).adding(days: 7, calendar: cal)
-                ? "Next week" : "This week"
-        case .month:
-            guard let a = when.anchor else { return "This month" }
-            if a == cal.startOfMonth(today) { return "This month" }
-            return model.format(a.startDate(in: cal)) { $0.month(.wide) }
-        }
+        model.text(for: scheduleLabelParts(when, today: model.today, calendar: model.calendar), named: true)
     }
 
     private func load() {
         do {
             projects = try model.service.projects()
-            if let id = presetParent {
-                var d = FetchDescriptor<TaskItem>(predicate: #Predicate { $0.id == id })
-                d.fetchLimit = 1
-                parent = try context.fetch(d).first
+            // Offer "Inside" only for an open task; completed or archived ones cannot take subtasks.
+            if let id = presetParent, try model.service.canNest(under: id) {
+                parent = try model.service.task(id: id)
             }
             project = projects.first { $0.id == presetProject } ?? projects.first { $0.isDefault }
         } catch {

@@ -16,6 +16,7 @@ struct TaskDetailView: View {
     let id: UUID
     @State private var task: TaskItem?
     @State private var snap: DetailSnapshot?
+    @State private var pendingOpenChildren: Int?
 
     var body: some View {
         ScrollView {
@@ -23,10 +24,7 @@ struct TaskDetailView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(spacing: 12) {
                         Button {
-                            model.perform {
-                                if task.isCompleted { try model.service.uncomplete(task) }
-                                else { try model.service.complete(task) }
-                            }
+                            model.toggleCompletion(of: task) { pendingOpenChildren = $0 }
                         } label: {
                             RoundedRectangle(cornerRadius: Theme.checkboxRadius)
                                 .strokeBorder(snap.isCompleted ? Theme.success : Theme.muted, lineWidth: 1.5)
@@ -59,6 +57,7 @@ struct TaskDetailView: View {
                     }
                     NoteLogView(task: task)
                 }
+                .completeAllConfirmation(for: task, pending: $pendingOpenChildren)
                 .padding(28)
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {

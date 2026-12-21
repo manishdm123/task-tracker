@@ -67,7 +67,8 @@ struct TimeListView: View {
                         .padding(.top, 20)
                 }
                 ForEach(tasks, id: \.id) { task in
-                    TaskRow(task: task, isSelected: selectedTask == task.id)
+                    TaskRow(task: task, isSelected: selectedTask == task.id,
+                            onDeleted: { clearSelection(ifDeleting: task) })
                         .onTapGesture { selectedTask = task.id }
                 }
             }
@@ -80,6 +81,12 @@ struct TimeListView: View {
     }
 
     private struct LoadKey: Hashable { let view: TimeView; let revision: Int }
+
+    private func clearSelection(ifDeleting task: TaskItem) {
+        let id = task.id
+        if selectedTask == id { selectedTask = nil }
+        tasks.removeAll { $0.id == id }
+    }
 
     private func load() {
         do { tasks = try model.service.openTasks(in: view) } catch {

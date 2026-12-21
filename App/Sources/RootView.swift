@@ -61,6 +61,8 @@ struct RootView: View {
             }
             .background(Theme.bg)
         }
+        .onChange(of: selection) { selectedTask = nil }
+        .task(id: model.revision) { model.refreshProjectChoices() }
         .sheet(isPresented: $model.showNewTask) {
             NewTaskPanel(presetProject: openProjectID, presetParent: selectedTask)
         }

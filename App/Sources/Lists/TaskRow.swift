@@ -5,6 +5,9 @@ struct TaskRow: View {
     @Environment(AppModel.self) private var model
     let task: TaskItem
     var isSelected = false
+    /// Called just before the task is deleted, so the list can clear its selection.
+    var onDeleted: () -> Void = {}
+    @State private var pendingOpenChildren: Int?
 
     var body: some View {
         let _ = model.revision
@@ -13,10 +16,7 @@ struct TaskRow: View {
         let noteCount = (task.notes ?? []).count
         HStack(spacing: 12) {
             Button {
-                model.perform {
-                    if task.isCompleted { try model.service.uncomplete(task) }
-                    else { try model.service.complete(task) }
-                }
+                model.toggleCompletion(of: task) { pendingOpenChildren = $0 }
             } label: {
                 RoundedRectangle(cornerRadius: Theme.checkboxRadius)
                     .strokeBorder(task.isCompleted ? Theme.success : Theme.muted, lineWidth: 1.5)
@@ -58,6 +58,8 @@ struct TaskRow: View {
             RoundedRectangle(cornerRadius: Theme.rowRadius)
                 .strokeBorder(isSelected ? Theme.accent.opacity(0.4) : Theme.line))
         .contentShape(Rectangle())
+        .completeAllConfirmation(for: task, pending: $pendingOpenChildren)
+        .taskContextActions(for: task, onDeleted: onDeleted)
     }
 
     private func chip(_ symbol: String, _ text: String) -> some View {

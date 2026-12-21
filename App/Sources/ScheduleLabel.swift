@@ -8,20 +8,27 @@ extension AppModel {
             let n = service.daysLate(task)
             return n == 1 ? "1 day late" : "\(n) days late"
         }
-        let s = service.effectiveSchedule(task)
-        guard let anchor = s.anchor else { return s.kind == .someday ? "Someday" : "" }
-        let date = anchor.startDate(in: calendar)
-        switch s.kind {
-        case .date:
-            let diff = calendar.dateComponents(
-                [.day], from: today.startDate(in: calendar), to: date).day ?? 0
+        return text(for: scheduleLabelParts(service.effectiveSchedule(task), today: today, calendar: calendar))
+    }
+
+    /// Text for label parts. `named` adds "Tomorrow" and "This month" (used by the New Task chip).
+    func text(for parts: ScheduleLabelParts, named: Bool = false) -> String {
+        switch parts {
+        case .none: return named ? "No date" : ""
+        case .someday: return "Someday"
+        case .date(let day, let diff):
             if diff == 0 { return "Today" }
+            if named && diff == 1 { return "Tomorrow" }
+            let date = day.startDate(in: calendar)
             if (1..<7).contains(diff) { return format(date) { $0.weekday(.abbreviated) } }
             return format(date) { $0.day().month(.abbreviated) }
-        case .week: return "This week"
-        case .month: return format(date) { $0.month(.wide) }
-        case .someday: return "Someday"
-        case .none: return ""
+        case .thisWeek: return "This week"
+        case .nextWeek: return "Next week"
+        case .weekOf(let day):
+            return "Week of " + format(day.startDate(in: calendar)) { $0.day().month(.abbreviated) }
+        case .thisMonth:
+            return named ? "This month" : format(today.startDate(in: calendar)) { $0.month(.wide) }
+        case .month(let day): return format(day.startDate(in: calendar)) { $0.month(.wide) }
         }
     }
 }
