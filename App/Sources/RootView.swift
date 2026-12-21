@@ -49,14 +49,22 @@ struct RootView: View {
 private struct ProjectPlaceholder: View {
     @Environment(AppModel.self) private var model
     let id: UUID
+    @State private var name = "Project"
 
     var body: some View {
-        _ = model.revision
-        let name = (try? model.service.projects())?.first { $0.id == id }?.name ?? "Project"
-        return Text(name)
+        Text(name)
             .font(.system(size: 28, weight: .bold))
             .foregroundStyle(Theme.text)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .padding(28)
+            .task(id: LoadKey(id: id, revision: model.revision)) {
+                do {
+                    name = try model.service.projects().first { $0.id == id }?.name ?? "Project"
+                } catch {
+                    model.lastError = String(describing: error)
+                }
+            }
     }
+
+    private struct LoadKey: Hashable { let id: UUID; let revision: Int }
 }

@@ -1,9 +1,20 @@
 import SwiftUI
 import TrackerCore
 
+private struct ProjectInfo: Identifiable {
+    let id: UUID
+    let name: String
+    let icon: String
+    let colorHex: String
+    let late: Int
+    let fraction: Double
+}
+
 struct SidebarView: View {
     @Environment(AppModel.self) private var model
     @Binding var selection: SidebarSelection?
+    @State private var counts: [TimeView: Int] = [:]
+    @State private var projects: [ProjectInfo] = []
 
     private static let symbols: [TimeView: String] = [
         .today: "sun.max.fill", .thisWeek: "calendar", .thisMonth: "calendar.badge.clock",
@@ -21,9 +32,7 @@ struct SidebarView: View {
     }
 
     var body: some View {
-        _ = model.revision
-        let projects = loadProjects()
-        return List(selection: $selection) {
+        List(selection: $selection) {
             Section {
                 ForEach(TimeView.allCases, id: \.self) { view in
                     HStack(spacing: 8) {
@@ -32,7 +41,7 @@ struct SidebarView: View {
                             .frame(width: 20)
                         Text(Self.title(view)).foregroundStyle(Theme.text)
                         Spacer()
-                        if let n = count(view), n > 0 {
+                        if let n = counts[view], n > 0 {
                             Text("\(n)").font(.callout).foregroundStyle(Theme.muted)
                         }
                     }
@@ -40,8 +49,8 @@ struct SidebarView: View {
                 }
             }
             Section("Projects") {
-                ForEach(projects, id: \.id) { p in
-                    ProjectSidebarRow(project: p)
+                ForEach(projects) { p in
+                    ProjectSidebarRow(info: p)
                         .tag(SidebarSelection.project(p.id))
                 }
             }
@@ -49,41 +58,44 @@ struct SidebarView: View {
         .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
         .background(Theme.sidebar)
+        .task(id: model.revision) { load() }
     }
 
-    private func count(_ view: TimeView) -> Int? {
-        do { return try model.service.openTasks(in: view).count } catch {
+    private func load() {
+        do {
+            var newCounts: [TimeView: Int] = [:]
+            for view in TimeView.allCases {
+                newCounts[view] = try model.service.openTasks(in: view).count
+            }
+            let loaded = try model.service.projects().map { p -> ProjectInfo in
+                let progress = model.service.progress(for: p)
+                return ProjectInfo(
+                    id: p.id, name: p.name, icon: p.icon, colorHex: p.colorHex,
+                    late: model.service.lateCount(for: p),
+                    fraction: progress.total == 0 ? 0 : Double(progress.done) / Double(progress.total))
+            }
+            counts = newCounts
+            projects = loaded
+        } catch {
             model.lastError = String(describing: error)
-            return nil
-        }
-    }
-
-    private func loadProjects() -> [Project] {
-        do { return try model.service.projects() } catch {
-            model.lastError = String(describing: error)
-            return []
         }
     }
 }
 
 private struct ProjectSidebarRow: View {
-    @Environment(AppModel.self) private var model
-    let project: Project
+    let info: ProjectInfo
 
     var body: some View {
-        let late = model.service.lateCount(for: project)
-        let progress = model.service.progress(for: project)
-        let fraction = progress.total == 0 ? 0 : Double(progress.done) / Double(progress.total)
         HStack(spacing: 8) {
-            Image(systemName: project.icon)
-                .foregroundStyle(Color(hex: project.colorHex))
+            Image(systemName: info.icon)
+                .foregroundStyle(Color(hex: info.colorHex))
                 .frame(width: 20)
-            Text(project.name).foregroundStyle(Theme.text)
+            Text(info.name).foregroundStyle(Theme.text)
             Spacer()
-            if late > 0 {
-                Text("\(late) late").font(.caption).foregroundStyle(Theme.late)
+            if info.late > 0 {
+                Text("\(info.late) late").font(.caption).foregroundStyle(Theme.late)
             }
-            ProgressPie(fraction: fraction, color: Color(hex: project.colorHex))
+            ProgressPie(fraction: info.fraction, color: Color(hex: info.colorHex))
                 .frame(width: 14, height: 14)
         }
     }

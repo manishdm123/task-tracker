@@ -14,10 +14,11 @@ struct TaskTrackerApp: App {
         do {
             let container = try TrackerStore.makeContainer(inMemory: false, cloudKitContainerID: id)
             let calendar = TrackerCalendar.make()
-            let service = TaskService(context: container.mainContext, clock: SystemClock(), calendar: calendar)
+            let clock = SystemClock()
+            let service = TaskService(context: container.mainContext, clock: clock, calendar: calendar)
             try service.ensureDefaultProject()
             self.container = container
-            self.model = AppModel(service: service, calendar: calendar)
+            self.model = AppModel(service: service, calendar: calendar, clock: clock)
             self.startupError = nil
         } catch {
             self.container = nil

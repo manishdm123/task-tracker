@@ -5,6 +5,7 @@ struct TimeListView: View {
     @Environment(AppModel.self) private var model
     let view: TimeView
     @Binding var selectedTask: UUID?
+    @State private var tasks: [TaskItem] = []
 
     private var title: String {
         switch view {
@@ -27,19 +28,26 @@ struct TimeListView: View {
     }
 
     private var subtitle: String {
+        let todayDate = model.today.startDate(in: model.calendar)
         switch view {
-        case .today: Date().formatted(.dateTime.weekday(.wide).day().month(.wide))
-        case .thisWeek: Date().formatted(.dateTime.month(.wide).year())
-        case .thisMonth: Date().formatted(.dateTime.month(.wide).year())
-        case .upcoming: "Beyond this month"
-        case .someday: "No date yet"
+        case .today:
+            return model.format(todayDate) { $0.weekday(.wide).day().month(.wide) }
+        case .thisWeek:
+            let start = model.calendar.startOfWeek(model.today)
+            let end = model.calendar.endOfWeek(model.today)
+            let s = start.startDate(in: model.calendar), e = end.startDate(in: model.calendar)
+            let startText = start.month == end.month
+                ? model.format(s) { $0.day() }
+                : model.format(s) { $0.day().month(.wide) }
+            return "\(startText) – \(model.format(e) { $0.day().month(.wide) })"
+        case .thisMonth: return model.format(todayDate) { $0.month(.wide).year() }
+        case .upcoming: return "Beyond this month"
+        case .someday: return "No date yet"
         }
     }
 
     var body: some View {
-        _ = model.revision
-        let tasks = loadTasks()
-        return ScrollView {
+        ScrollView {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 10) {
                     Image(systemName: symbol)
@@ -67,12 +75,14 @@ struct TimeListView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(Theme.bg)
+        .task(id: LoadKey(view: view, revision: model.revision)) { load() }
     }
 
-    private func loadTasks() -> [TaskItem] {
-        do { return try model.service.openTasks(in: view) } catch {
+    private struct LoadKey: Hashable { let view: TimeView; let revision: Int }
+
+    private func load() {
+        do { tasks = try model.service.openTasks(in: view) } catch {
             model.lastError = String(describing: error)
-            return []
         }
     }
 }

@@ -7,6 +7,7 @@ struct TaskRow: View {
     var isSelected = false
 
     var body: some View {
+        let _ = model.revision
         let late = model.service.isLate(task)
         let children = task.children ?? []
         let noteCount = (task.notes ?? []).count
@@ -78,7 +79,7 @@ struct TaskRow: View {
         let date = anchor.startDate(in: model.calendar)
         switch s.kind {
         case .date:
-            let today = model.calendar.today(SystemClock())
+            let today = model.today
             let diff = model.calendar.dateComponents(
                 [.day], from: today.startDate(in: model.calendar), to: date).day ?? 0
             if diff == 0 { return "Today" }
