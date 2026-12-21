@@ -138,11 +138,9 @@ extension TaskService {
         case .complete:
             for t in open { try stampComplete(t, by: .owner, includeOpenChildren: false) }
         case .move(let target):
-            let moving = open
-            for t in moving {
-                t.project = target
-                // A parent that stays behind (completed) must not keep an open child.
-                if let parent = t.parent, !moving.contains(where: { $0 === parent }) { t.parent = nil }
+            // Roots are open tasks whose parent does not move with them.
+            for t in open where !open.contains(where: { $0 === t.parent }) {
+                relocate(t, to: target)
             }
         }
         p.completedAt = clock.now
@@ -293,13 +291,19 @@ extension TaskService {
     }
 
     public func move(_ t: TaskItem, to p: Project) throws {
+        relocate(t, to: p)
+        try commit()
+    }
+
+    /// Moves a task and all its descendants to `p`. A subtask becomes top level;
+    /// no date then means Someday. Does not save.
+    private func relocate(_ t: TaskItem, to p: Project) {
         if t.parent != nil {
             t.parent = nil
             if t.schedule == .none { t.schedule = .someday }
         }
         t.project = p
         for d in descendants(of: t) { d.project = p }
-        try commit()
     }
 
     /// One-time on launch: top-level tasks stored as no date become Someday.

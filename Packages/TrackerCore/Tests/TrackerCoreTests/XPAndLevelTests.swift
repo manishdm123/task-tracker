@@ -130,6 +130,37 @@ struct XPAndLevelTests {
         #expect(q.earnedXP == 50)
     }
 
+    @Test func moveDetachesOpenSubtaskAsSomeday() throws {
+        let (svc, _) = try makeService()
+        let general = try svc.ensureDefaultProject()
+        let p = try svc.createProject(name: "P", icon: "house", colorHex: "#000000")
+        let parent = try svc.createTask(title: "p", schedule: .date(d(21)), project: p, parent: nil, firstNote: nil)
+        let child = try svc.createTask(title: "c", schedule: .none, project: p, parent: parent, firstNote: nil)
+        try svc.complete(parent)
+        #expect(!child.isCompleted)
+        try svc.completeProject(p, openTasks: .move(to: general))
+        #expect(child.project === general)
+        #expect(child.parent == nil)
+        #expect(child.schedule == .someday)
+        #expect(!child.isCompleted)
+    }
+
+    @Test func moveTakesCompletedChildrenAlong() throws {
+        let (svc, _) = try makeService()
+        let general = try svc.ensureDefaultProject()
+        let p = try svc.createProject(name: "P", icon: "house", colorHex: "#000000")
+        let parent = try svc.createTask(title: "p", schedule: .date(d(21)), project: p, parent: nil, firstNote: nil)
+        let child = try svc.createTask(title: "c", schedule: .none, project: p, parent: parent, firstNote: nil)
+        try svc.complete(child)
+        let doneAt = child.completedAt
+        try svc.completeProject(p, openTasks: .move(to: general))
+        #expect(parent.project === general)
+        #expect(child.project === general)
+        #expect(child.parent === parent)
+        #expect(child.completedAt == doneAt)
+        #expect(child.earnedXP == 5)
+    }
+
     @Test func defaultProjectCannotComplete() throws {
         let (svc, _) = try makeService()
         let g = try svc.ensureDefaultProject()
