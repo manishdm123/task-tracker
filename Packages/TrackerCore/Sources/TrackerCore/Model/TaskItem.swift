@@ -16,6 +16,7 @@ public final class TaskItem {
     public var completedByRaw: String?
     public var rescued: Bool = false
     public var archived: Bool = false
+    public var earnedXP: Int = 0
     public var sortOrder: Int = 0
     @Relationship(deleteRule: .cascade, inverse: \NoteEntry.task)
     public var notes: [NoteEntry]? = []

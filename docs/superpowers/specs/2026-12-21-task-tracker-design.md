@@ -416,10 +416,10 @@ Not available to agents in v1: deleting tasks, projects or habits; editing exist
 
 All entities follow SwiftData + CloudKit rules: every attribute optional or defaulted, relationships optional, no unique constraints.
 
-- **Project**: id (UUID), name, icon, colour, notes, notesUpdatedAt, deadline?, isDefault, createdAt, completedAt?, archived, sortOrder, tasks.
-- **TaskItem**: id, title, project, parent?, children, scheduleKind, scheduleDay?, createdAt, completedAt?, completedBy?, rescued, archived, sortOrder, notes.
+- **Project**: id (UUID), name, icon, colour, notes, notesUpdatedAt, deadline?, isDefault, createdAt, completedAt?, archived, sortOrder, earnedXP (frozen at completion), tasks.
+- **TaskItem**: id, title, project, parent?, children, scheduleKind, scheduleDay?, createdAt, completedAt?, completedBy?, rescued, archived, sortOrder, earnedXP (frozen at completion), notes.
 - **NoteEntry**: id, task, body, createdAt, editedAt?, author.
-- **Habit**: id, name, icon, colour, target, period, pauseRanges (encoded), archived, createdAt, sortOrder, days.
+- **Habit**: id, name, icon, colour, period, targetChanges (encoded list of effective day + target), pauseRanges (encoded), archived, createdAt, sortOrder, days.
 - **HabitDay**: habit, day, count.
 - **GoalChange**: effectiveDay, goal.
 - **EarnedBadge**: badgeId, earnedAt.
@@ -480,3 +480,10 @@ Rules:
 | 2026-12-21: Task row context menu in Phase 1: Reschedule, Move to project, Rename, Delete | Owner, final review |
 | 2026-12-21: Task detail shows a Subtasks section (below the pills, above the note log) with an "Add subtask" button; the New Task panel has an "Add subtask" chip listing the project's open tasks as a tree | Owner |
 | 2026-12-21: No date is Someday. Top-level tasks with no date are stored as `someday`; `none` only means "same as parent" on a subtask. The "No date" section, picker choice and label are removed | Owner |
+| 2026-12-21: Frozen task and project XP: `earnedXP` is set at completion and reset to 0 on un-complete or reopen; XP total is their sum (archived included) plus habit XP; one-time backfill for Phase 1 tasks | Builder, Phase 2 plan |
+| 2026-12-21: Frozen habit targets: a target edit appends a target change; a period uses the newest change effective on or before its last day; period kind cannot change after creation | Builder, Phase 2 plan |
+| 2026-12-21: Paused periods: a period containing any paused day is shown hatched and excluded from % hit, best run and ring badges; check-ins disabled while paused; earned XP stays | Builder, Phase 2 plan |
+| 2026-12-21: "Zero late" badge needs a hidden `late5Seen` badge, stored the first time total late count is 5 or more; `zeroLate` is earned when `late5Seen` exists and late count is 0 | Builder, Phase 2 plan |
+| 2026-12-21: Level-up overlay shows once: last level shown is kept in local `UserDefaults` (`lastCelebratedLevel`), not in the synced store | Builder, Phase 2 plan |
+| 2026-12-21: Minimal Settings window in Phase 2: Gamification toggle (default on), Daily goal stepper 1-10 (hidden when Gamification is off), Check-off sound toggle (default on); full Settings is Phase 4 | Builder, Phase 2 plan |
+| 2026-12-21: The Gamification switch is stored per Mac (`UserDefaults` key `gamificationEnabled`), not synced; Phase 4 may move settings to the synced store | Builder, Phase 2 plan |

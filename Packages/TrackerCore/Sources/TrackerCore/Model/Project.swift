@@ -14,6 +14,7 @@ public final class Project {
     public var createdAt: Date = Date.distantPast
     public var completedAt: Date?
     public var archived: Bool = false
+    public var earnedXP: Int = 0
     public var sortOrder: Int = 0
     @Relationship(deleteRule: .nullify, inverse: \TaskItem.project)
     public var tasks: [TaskItem]? = []

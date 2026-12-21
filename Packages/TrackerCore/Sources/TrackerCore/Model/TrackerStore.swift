@@ -2,7 +2,8 @@ import Foundation
 import SwiftData
 
 public enum TrackerStore {
-    public static let schema = Schema([Project.self, TaskItem.self, NoteEntry.self])
+    public static let schema = Schema([Project.self, TaskItem.self, NoteEntry.self, Habit.self, HabitDay.self,
+                                                 GoalChange.self, EarnedBadge.self])
 
     public static func makeContainer(inMemory: Bool, cloudKitContainerID: String?) throws -> ModelContainer {
         let database: ModelConfiguration.CloudKitDatabase =
