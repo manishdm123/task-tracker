@@ -43,11 +43,6 @@ struct TaskTrackerApp: App {
             }
         }
         .defaultSize(width: 1180, height: 760)
-        Settings {
-            if let model {
-                SettingsView().environment(model)
-            }
-        }
         .commands {
             if let model {
                 CommandGroup(replacing: .newItem) {
@@ -64,6 +59,11 @@ struct TaskTrackerApp: App {
                 }
             }
             #endif
+        }
+        Settings {
+            if let model {
+                SettingsView().environment(model)
+            }
         }
     }
 }

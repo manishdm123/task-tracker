@@ -118,13 +118,18 @@ final class AppModel {
         defer { revision += 1 }
         do {
             try work()
-            let earned = try game.evaluateBadges()
-            if gamificationEnabled { newBadges += earned }
-            return true
         } catch {
             lastError = String(describing: error)
             return false
         }
+        // The write succeeded; a badge-evaluation failure must not report it as failed.
+        do {
+            let earned = try game.evaluateBadges()
+            if gamificationEnabled { newBadges += earned }
+        } catch {
+            lastError = String(describing: error)
+        }
+        return true
     }
 
     // MARK: Shared choices
