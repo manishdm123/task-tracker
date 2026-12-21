@@ -40,6 +40,8 @@ Everything in the Phase 1 plan's Global Constraints still binds (macOS 15.0, Swi
 
 - **2026-12-21 — No date is Someday.** A task without a date is a Someday task: it shows in the Someday list and in its project's Someday section. There is no separate "No date" choice or section. A subtask can still have no date of its own: it then follows its parent ("Same as parent"), as before. (Task 0; add to spec §22.)
 
+- **2026-12-21 — Gamification can be turned off.** Settings has a **Gamification** switch (default on). When off, the app hides XP, levels, the XP bar, streak, daily-goal dots, badges (trophy button, toasts, Badges view), the level-up overlay, XP labels in completed lists, and the check-off burst and "+N XP" float. Tasks, projects, habits, habit rings and stats, and the plain check-off (fill, strikethrough, ~1 s before the row moves) stay. Progress keeps counting while off (XP is stored or derived as usual, badges are still evaluated and stored silently), so turning it back on shows everything earned, with no level-up or badge burst for what happened while off. (Tasks 6, 7, 9; add to spec §12 and §22.)
+
 ## Builder calls in this plan (add each to spec §22 in Task 1)
 
 1. **Frozen task and project XP:** `TaskItem.earnedXP` and `Project.earnedXP` (Int, default 0) are set at completion and set to 0 on un-complete or reopen. XP total = their sum (archived included) + habit XP. This keeps the XP of a completed subtask stable if it is later moved or its parent rescheduled. One-time backfill on launch for tasks completed in Phase 1.
@@ -47,7 +49,8 @@ Everything in the Phase 1 plan's Global Constraints still binds (macOS 15.0, Swi
 3. **Paused periods:** a period that contains any paused day is "paused": it is shown hatched and excluded from % hit, best run and ring badges. Check-ins are disabled in the UI while paused. XP already earned in it stays.
 4. **"Zero late" badge precondition:** a hidden badge `late5Seen` is stored the first time the total late count across projects is 5 or more. `zeroLate` is earned when `late5Seen` exists and the total late count is 0.
 5. **Level-up overlay shows once:** the last level shown is kept in local `UserDefaults` (`lastCelebratedLevel`), not in the synced store.
-6. **Minimal Settings window in Phase 2:** Daily goal (stepper 1–10) and Check-off sound (toggle, default on). The full Settings window is Phase 4.
+6. **Minimal Settings window in Phase 2:** Gamification (toggle, default on), Daily goal (stepper 1–10, hidden when Gamification is off) and Check-off sound (toggle, default on). The full Settings window is Phase 4.
+7. **The Gamification switch is stored per Mac** (`UserDefaults` key `gamificationEnabled`), not synced. Phase 4 may move settings to the synced store when the iPhone app comes.
 
 ## Review Focus
 
@@ -310,7 +313,10 @@ App/Sources/
   - `AppModel` gains `habits: HabitService`, `game: GameService`, and a value snapshot `progress: ProgressSnapshot { level, xp, floor, next, streak, todayCount, todayGoal }` refreshed on every `revision` bump (one place, not per view). `AppModel.perform` also calls `game.evaluateBadges()` after a successful write and stores new badges in `newBadges: [BadgeID]` (shown by Task 9).
   - On launch, after `ensureDefaultProject()`, call `backfillEarnedXP()`.
   - `PlayerCard`: top of the sidebar (spec 8.1): "Level 4", XP bar with "340 / 500 XP", flame + "12-day streak" (hide the streak line at 0; show a snowflake caption "Freeze used" when yesterday is in `frozenDays`), and goal dots (filled = done today, up to the goal; extra completions show "+2").
-  - `SettingsView` in a `Settings { }` scene: Daily goal stepper 1–10 (writes `setDailyGoal`), Check-off sound toggle (`@AppStorage("checkOffSound")`, default true).
+  - `SettingsView` in a `Settings { }` scene: **Gamification** toggle (`@AppStorage("gamificationEnabled")`, default true) with the caption "Hides XP, levels, streaks and badges. Your progress keeps counting."; Daily goal stepper 1–10 (writes `setDailyGoal`; hidden when Gamification is off); Check-off sound toggle (`@AppStorage("checkOffSound")`, default true).
+  - `AppModel.gamificationEnabled: Bool` mirrors the setting; every gamified view reads this one value.
+  - When Gamification is off: no player card (the sidebar starts with Overview/Today), and `newBadges` is cleared without showing toasts.
+  - When Gamification is switched on: set `lastCelebratedLevel` (Task 9) to the current level and clear `newBadges`, so nothing earned while off bursts at once.
 
 - [ ] **Step 1: Implement** the above. Data loads in `.task(id: model.revision)`; no `try?`.
 - [ ] **Step 2: Build** `xcodegen generate && xcodebuild -scheme TaskTracker -derivedDataPath build/DerivedData build`. Expected: `** BUILD SUCCEEDED **`, no warnings from `App/`.
@@ -332,6 +338,7 @@ App/Sources/
   - Sidebar: completed projects leave the Projects list and appear in a collapsed "Completed projects" disclosure group at the end of the Projects section (spec 10.2). A completed project's page shows a "Completed <date>" pill and a "Reopen" button.
   - Completed rows (project page Completed section) show their XP on the right in `Theme.success` ("+10"); rescued or late ones show "+15 rescued".
   - Context menu on sidebar project rows gains "Complete project…" (hidden for General).
+  - When Gamification is off: "+50 XP" is dropped from the confirm text and completed rows show no XP labels.
 
 - [ ] **Step 1: Implement.** All buttons with clear fills use `.contentShape(Rectangle())`.
 - [ ] **Step 2: Build** (as Task 6). Expected: success, no App warnings.
@@ -385,6 +392,7 @@ App/Sources/
   - `LevelUpOverlay`: when `progress.level` exceeds `lastCelebratedLevel` (UserDefaults), show one line "Level 5!" over the main area for ~2 s, then store the level. Never on first launch with existing XP (initialise `lastCelebratedLevel` to the current level if unset).
   - New badge toast: for each id in `newBadges`, a small banner "Badge earned: <title>" for ~3 s; then clear.
   - `BadgesView` (sheet from the trophy button): grid of `catalogue`; earned ones in colour with the earned date; locked ones grey with the hint.
+  - When Gamification is off: no burst, no "+N XP" float (tasks or habit rings), no level-up overlay, no badge toasts, and no trophy button. The checkbox fill, strikethrough, sound (if on) and the ~1 s delay before the row moves stay.
 
 - [ ] **Step 1: Implement.**
 - [ ] **Step 2: Build.** Expected: success, no App warnings.
@@ -396,6 +404,7 @@ App/Sources/
 ## Done when
 
 - `swift test` passes in `Packages/TrackerCore` (Phase 1 tests and the new suites).
+- Turning Gamification off in Settings hides every XP, level, streak, goal and badge element and the burst/float; turning it back on shows the same totals, with no level-up or badge burst for what happened while off.
 - No "No date" choice or section remains; tasks without a date show in Someday.
 - `xcodebuild -scheme TaskTracker build` succeeds with no warnings from `App/`.
 - The owner can: create a habit and check in from the sidebar ring; see the ring, "1/3 wk", the habit page heatmap and stats; complete a task and see the check-off effect with the right XP; see level, XP bar, streak and goal dots in the player card; change the daily goal in Settings without changing past days; complete and reopen a project (+50 XP); open the Badges view and earn "First task".
