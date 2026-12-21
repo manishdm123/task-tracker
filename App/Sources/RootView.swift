@@ -11,6 +11,10 @@ struct RootView: View {
     @State private var selection: SidebarSelection? = .time(.today)
     @State private var selectedTask: UUID?
 
+    private var openProjectID: UUID? {
+        if case .project(let id) = selection { id } else { nil }
+    }
+
     var body: some View {
         @Bindable var model = model
         NavigationSplitView {
@@ -29,6 +33,21 @@ struct RootView: View {
             }
             .navigationSplitViewColumnWidth(min: 340, ideal: 480)
             .background(Theme.bg)
+            .overlay(alignment: .bottomTrailing) {
+                if selection != nil {
+                    Button { model.showNewTask = true } label: {
+                        Image(systemName: "plus")
+                            .font(.system(size: 20, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 46, height: 46)
+                            .background(Circle().fill(Theme.accent))
+                            .shadow(color: Theme.accent.opacity(0.35), radius: 8, y: 3)
+                    }
+                    .buttonStyle(.plain)
+                    .help("New task (⌘N)")
+                    .padding(20)
+                }
+            }
         } detail: {
             Group {
                 if let selectedTask {
@@ -41,6 +60,9 @@ struct RootView: View {
                 }
             }
             .background(Theme.bg)
+        }
+        .sheet(isPresented: $model.showNewTask) {
+            NewTaskPanel(presetProject: openProjectID, presetParent: selectedTask)
         }
         .alert("Something went wrong",
                isPresented: Binding(get: { model.lastError != nil },

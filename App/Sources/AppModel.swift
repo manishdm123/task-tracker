@@ -11,6 +11,8 @@ final class AppModel {
     /// Views read this so they re-query after each mutation.
     var revision: Int = 0
     var lastError: String?
+    /// Presents the New Task panel (+ button and ⌘N).
+    var showNewTask = false
 
     init(service: TaskService, calendar: Calendar, clock: any TrackerCore.Clock) {
         self.service = service

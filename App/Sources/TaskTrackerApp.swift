@@ -40,6 +40,12 @@ struct TaskTrackerApp: App {
         }
         .defaultSize(width: 1180, height: 760)
         .commands {
+            if let model {
+                CommandGroup(replacing: .newItem) {
+                    Button("New Task") { model.showNewTask = true }
+                        .keyboardShortcut("n", modifiers: .command)
+                }
+            }
             #if DEBUG
             if let model, let container {
                 CommandMenu("Debug") {
