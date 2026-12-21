@@ -8,12 +8,15 @@ private struct DetailSnapshot {
     var scheduleText: String
     var lateText: String?
     var projectName: String?
+    var subtasks: [TaskItem]
 }
 
 struct TaskDetailView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
     let id: UUID
+    /// Selects another task (a subtask) in the host.
+    var onSelectTask: (UUID) -> Void = { _ in }
     @State private var task: TaskItem?
     @State private var snap: DetailSnapshot?
     @State private var pendingOpenChildren: Int?
@@ -56,6 +59,7 @@ struct TaskDetailView: View {
                         }
                         if let name = snap.projectName { pill(name, color: Theme.accent) }
                     }
+                    subtasksSection(snap)
                     NoteLogView(task: task)
                 }
                 .completeAllConfirmation(for: task, pending: $pendingOpenChildren)
@@ -67,6 +71,32 @@ struct TaskDetailView: View {
         }
         .background(Theme.bg)
         .task(id: LoadKey(id: id, revision: model.revision)) { load() }
+    }
+
+    @ViewBuilder private func subtasksSection(_ snap: DetailSnapshot) -> some View {
+        let subs = snap.subtasks
+        VStack(alignment: .leading, spacing: 6) {
+            if !subs.isEmpty {
+                HStack(spacing: 6) {
+                    Text("SUBTASKS")
+                    Text("\(subs.filter { !$0.isGone && $0.isCompleted }.count)/\(subs.count)")
+                }
+                .font(.caption.weight(.bold))
+                .foregroundStyle(Theme.muted)
+                ForEach(subs, id: \.id) { SubtaskRow(task: $0, onSelect: onSelectTask) }
+            }
+            if !snap.isCompleted {
+                Button { model.showNewTask = true } label: {
+                    Label("Add subtask", systemImage: "plus")
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(Theme.accent)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
     }
 
     private struct LoadKey: Hashable { let id: UUID; let revision: Int }
@@ -100,7 +130,8 @@ struct TaskDetailView: View {
             snap = DetailSnapshot(
                 title: t.title, isCompleted: t.isCompleted,
                 scheduleText: model.scheduleLabel(for: t), lateText: lateText,
-                projectName: t.project?.name)
+                projectName: t.project?.name,
+                subtasks: model.service.subtasks(of: t))
         } catch {
             model.lastError = String(describing: error)
         }

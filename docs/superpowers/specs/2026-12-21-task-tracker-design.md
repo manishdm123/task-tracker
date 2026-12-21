@@ -478,3 +478,4 @@ Rules:
 | No agent deletes; local activity log with undo | Builder |
 | 2026-12-21: Archived tasks never appear in completed history or progress (spec 9.8 wins) | Owner, final review |
 | 2026-12-21: Task row context menu in Phase 1: Reschedule, Move to project, Rename, Delete | Owner, final review |
+| 2026-12-21: Task detail shows a Subtasks section (below the pills, above the note log) with an "Add subtask" button; the New Task panel has an "Add subtask" chip listing the project's open tasks as a tree | Owner |

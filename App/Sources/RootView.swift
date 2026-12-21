@@ -51,7 +51,7 @@ struct RootView: View {
         } detail: {
             Group {
                 if let selectedTask {
-                    TaskDetailView(id: selectedTask)
+                    TaskDetailView(id: selectedTask, onSelectTask: { self.selectedTask = $0 })
                         .id(selectedTask)
                 } else {
                     Text("Select a task")

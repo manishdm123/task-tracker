@@ -104,9 +104,25 @@ struct NewTaskPanel: View {
                     chipLabel(icon: "folder", text: project?.name ?? "General", active: true)
                 }
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                subtaskMenu
             }
             Spacer(minLength: 0)
         }
+    }
+
+    private var subtaskMenu: some View {
+        let rows = project.map { model.service.nestableTasks(in: $0) } ?? []
+        return Menu {
+            if rows.isEmpty {
+                Button("No open tasks in \(project?.name ?? "General")") {}.disabled(true)
+            }
+            ForEach(rows, id: \.task.id) { row in
+                Button(String(repeating: "   ", count: row.depth) + row.task.title) { parent = row.task }
+            }
+        } label: {
+            chipLabel(icon: "arrow.turn.down.right", text: "Add subtask", active: false)
+        }
+        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
     }
 
     private func chip(icon: String, text: String, active: Bool,
