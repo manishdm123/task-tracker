@@ -1,0 +1,75 @@
+import Testing
+import Foundation
+import SwiftData
+@testable import TrackerCore
+
+@MainActor
+struct TaskServiceProjectTests {
+    func makeService(now: Date = Date(timeIntervalSince1970: 1_800_000_000)) throws -> (TaskService, ModelContext) {
+        let container = try TrackerStore.makeContainer(inMemory: true, cloudKitContainerID: nil)
+        let ctx = ModelContext(container)
+        let svc = TaskService(context: ctx, clock: FixedClock(now: now), calendar: TrackerCalendar.make(timeZone: TimeZone(identifier: "UTC")!))
+        return (svc, ctx)
+    }
+
+    func addTask(_ title: String, to p: Project, in ctx: ModelContext, completed: Bool = false) -> TaskItem {
+        let t = TaskItem()
+        t.title = title
+        t.project = p
+        if completed { t.completedAt = Date(timeIntervalSince1970: 1_800_000_100) }
+        ctx.insert(t)
+        return t
+    }
+
+    @Test func createsGeneralOnce() throws {
+        let (svc, ctx) = try makeService()
+        try svc.ensureDefaultProject()
+        try svc.ensureDefaultProject()
+        let all = try ctx.fetch(FetchDescriptor<Project>())
+        #expect(all.count == 1)
+        #expect(all[0].name == "General")
+        #expect(all[0].isDefault)
+    }
+
+    @Test func mergesDuplicateDefaults() throws {
+        let (svc, ctx) = try makeService()
+        let a = Project(); a.name = "A"; a.isDefault = true; a.createdAt = Date(timeIntervalSince1970: 100)
+        let b = Project(); b.name = "B"; b.isDefault = true; b.createdAt = Date(timeIntervalSince1970: 200)
+        ctx.insert(a); ctx.insert(b)
+        _ = addTask("ta", to: a, in: ctx)
+        _ = addTask("tb", to: b, in: ctx)
+        try ctx.save()
+        let keeper = try svc.ensureDefaultProject()
+        #expect(keeper.name == "A")
+        #expect((keeper.tasks ?? []).count == 2)
+        let defaults = try ctx.fetch(FetchDescriptor<Project>()).filter { $0.isDefault }
+        #expect(defaults.count == 1)
+    }
+
+    @Test func deleteProjectMovesOpenTasks() throws {
+        let (svc, ctx) = try makeService()
+        let general = try svc.ensureDefaultProject()
+        let p = try svc.createProject(name: "P", icon: "folder", colorHex: "#fff")
+        let t = addTask("open", to: p, in: ctx)
+        try svc.deleteProject(p)
+        #expect(t.project === general)
+        let all = try ctx.fetch(FetchDescriptor<Project>())
+        #expect(all.count == 1)
+    }
+
+    @Test func deleteProjectWithHistoryArchives() throws {
+        let (svc, ctx) = try makeService()
+        let p = try svc.createProject(name: "P", icon: "folder", colorHex: "#fff")
+        _ = addTask("done", to: p, in: ctx, completed: true)
+        try svc.deleteProject(p)
+        #expect(p.archived)
+        #expect(try svc.projects(includeArchived: true).contains { $0 === p })
+        #expect(try !svc.projects().contains { $0 === p })
+    }
+
+    @Test func cannotDeleteDefault() throws {
+        let (svc, _) = try makeService()
+        let general = try svc.ensureDefaultProject()
+        #expect(throws: TaskServiceError.cannotDeleteDefault) { try svc.deleteProject(general) }
+    }
+}
