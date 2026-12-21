@@ -19,7 +19,7 @@ public struct BadgeInfo: Sendable {
     /// Visible badges only, in declaration order.
     public static let catalogue: [BadgeInfo] = [
         BadgeInfo(id: .firstTask, title: "First step", hint: "Complete your first task", symbol: "checkmark.seal.fill"),
-        BadgeInfo(id: .tasks100, title: "Century", hint: "Complete 100 tasks", symbol: "100.circle.fill"),
+        BadgeInfo(id: .tasks100, title: "Century", hint: "Complete 100 tasks", symbol: "rosette"),
         BadgeInfo(id: .tasks500, title: "Workhorse", hint: "Complete 500 tasks", symbol: "hammer.fill"),
         BadgeInfo(id: .tasks1000, title: "Thousand club", hint: "Complete 1,000 tasks", symbol: "trophy.fill"),
         BadgeInfo(id: .firstProject, title: "Finisher", hint: "Complete your first project", symbol: "folder.fill.badge.plus"),

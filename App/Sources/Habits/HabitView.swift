@@ -80,7 +80,7 @@ struct HabitView: View {
                 }
                 HStack(spacing: 20) {
                     HabitRing(fraction: info.fraction, color: color, paused: info.paused,
-                              size: 96, lineWidth: 10)
+                              size: 96, lineWidth: 10, habitID: info.id)
                     VStack(alignment: .leading, spacing: 10) {
                         Text("\(info.count) / \(info.target) \(info.periodWord)")
                             .font(.title3.weight(.semibold)).foregroundStyle(Theme.text)
@@ -136,7 +136,11 @@ struct HabitView: View {
     }
 
     private func checkIn() {
-        model.perform { if let h = try habit() { try model.habits.checkIn(h) } }
+        do {
+            if let h = try habit() { model.checkIn(h) }
+        } catch {
+            model.lastError = String(describing: error)
+        }
     }
 
     private func removeOne() {

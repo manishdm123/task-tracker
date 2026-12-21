@@ -180,7 +180,12 @@ struct SidebarView: View {
     }
 
     private func checkIn(_ info: HabitInfo) {
-        mutate(info) { try model.habits.checkIn($0) }
+        do {
+            guard let h = try model.habits.habits().first(where: { $0.id == info.id }) else { return }
+            model.checkIn(h)
+        } catch {
+            model.lastError = String(describing: error)
+        }
     }
 
     private func archive(_ info: HabitInfo) {
@@ -242,7 +247,7 @@ private struct HabitSidebarRow: View {
     var body: some View {
         HStack(spacing: 8) {
             HabitRing(fraction: info.fraction, color: Color(hex: info.colorHex),
-                      paused: info.paused, size: 18, lineWidth: 3, onTap: onCheckIn)
+                      paused: info.paused, size: 18, lineWidth: 3, habitID: info.id, onTap: onCheckIn)
             Text(info.name).foregroundStyle(Theme.text)
                 .contentShape(Rectangle())
             Spacer()

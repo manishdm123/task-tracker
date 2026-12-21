@@ -220,16 +220,36 @@ struct ProjectView: View {
                 return
             }
             let progress = model.service.progress(for: p)
-            let all = model.service.completedHistory(for: p)
+            let held = model.recentlyCompleted
+            // Rows completed in the last ~1 s stay in their open section until the delayed reload.
+            func settled(_ history: [(Day, [TaskItem])]) -> [(Day, [TaskItem])] {
+                history.map { ($0.0, $0.1.filter { !held.contains($0.id) }) }.filter { !$0.1.isEmpty }
+            }
+            let all = settled(model.service.completedHistory(for: p))
             let shown = showAllCompleted
-                ? all : model.service.completedHistory(for: p, limit: Self.completedLimit)
-            snap = ProjectSnapshot(
+                ? all : settled(model.service.completedHistory(for: p, limit: Self.completedLimit))
+            // Carry held rows over only within this project (not after switching projects).
+            let oldSections = (snap?.sections ?? []).map { section, tasks in
+                (section, tasks.filter { !$0.isGone && $0.project?.id == p.id })
+            }
+            var sections = model.service.sections(for: p).map { section, tasks in
+                let old = oldSections.first { $0.0 == section }?.1 ?? []
+                return (section, keepingRecentlyCompleted(old: old, new: tasks, held: held))
+            }
+            for (section, old) in oldSections where !sections.contains(where: { $0.0 == section }) {
+                let kept = keepingRecentlyCompleted(old: old, new: [], held: held)
+                if !kept.isEmpty { sections.append((section, kept)) }
+            }
+            sections.sort { $0.0.rawValue < $1.0.rawValue }
+            let leaving = completedRowsLeave(old: oldSections.flatMap(\.1), new: sections.flatMap(\.1))
+            let next = ProjectSnapshot(
                 name: p.name, icon: p.icon, colorHex: p.colorHex, notes: p.notes,
                 notesUpdatedAt: p.notesUpdatedAt, deadline: p.deadlineKey.flatMap(Day.init(key:)),
                 isDefault: p.isDefault, completedAt: p.completedAt,
                 done: progress.done, total: progress.total,
-                sections: model.service.sections(for: p), completed: shown,
+                sections: sections, completed: shown,
                 completedTotal: all.reduce(0) { $0 + $1.1.count })
+            withAnimation(leaving ? .easeInOut(duration: 0.35) : nil) { snap = next }
         } catch {
             model.lastError = String(describing: error)
         }
@@ -296,7 +316,8 @@ struct TaskTree: View {
 
     private var openChildren: [TaskItem] {
         (task.children ?? [])
-            .filter { !$0.isGone && !$0.isCompleted && !$0.archived }
+            .filter { !$0.isGone && !$0.archived
+                && (!$0.isCompleted || model.recentlyCompleted.contains($0.id)) }
             .sorted { $0.sortOrder != $1.sortOrder ? $0.sortOrder < $1.sortOrder : $0.createdAt < $1.createdAt }
     }
 }

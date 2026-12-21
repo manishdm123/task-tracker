@@ -36,6 +36,12 @@ struct RootView: View {
             }
             .navigationSplitViewColumnWidth(min: 340, ideal: 480)
             .background(Theme.bg)
+            .overlay {
+                if model.gamificationEnabled {
+                    LevelUpOverlay()
+                    BadgeToasts()
+                }
+            }
             .overlay(alignment: .bottomTrailing) {
                 if selection != nil {
                     Button { model.showNewTask = true } label: {
@@ -67,6 +73,10 @@ struct RootView: View {
         }
         .onChange(of: selection) { selectedTask = nil }
         .task(id: model.revision) { model.refreshProjectChoices() }
+        .sheet(isPresented: Binding(get: { model.showBadges && model.gamificationEnabled },
+                                    set: { model.showBadges = $0 })) {
+            BadgesView()
+        }
         .sheet(isPresented: $model.showNewTask) {
             NewTaskPanel(presetProject: openProjectID, presetParent: selectedTask)
         }

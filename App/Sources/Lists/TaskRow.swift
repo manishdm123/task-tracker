@@ -23,33 +23,12 @@ struct TaskRow: View {
         let children = task.children ?? []
         let noteCount = (task.notes ?? []).count
         HStack(spacing: 12) {
-            Button {
+            CheckOffBox(done: task.isCompleted, size: 18, xp: task.earnedXP) {
                 model.toggleCompletion(of: task) { pendingOpenChildren = $0 }
-            } label: {
-                RoundedRectangle(cornerRadius: Theme.checkboxRadius)
-                    .strokeBorder(task.isCompleted ? Theme.success : Theme.muted, lineWidth: 1.5)
-                    .background(
-                        RoundedRectangle(cornerRadius: Theme.checkboxRadius)
-                            .fill(task.isCompleted ? Theme.success : .clear))
-                    .frame(width: 18, height: 18)
-                    .overlay {
-                        if task.isCompleted {
-                            Image(systemName: "checkmark").font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(.white)
-                        }
-                    }
-                    // A plain button only takes clicks on drawn pixels; the clear centre
-                    // would pass clicks to the row. Make the whole box (plus margin) hit.
-                    .padding(4)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .padding(-4)
-            .accessibilityLabel(task.isCompleted ? "Mark as not done" : "Mark as done")
 
             Text(task.title)
-                .foregroundStyle(task.isCompleted ? Theme.muted : Theme.text)
-                .strikethrough(task.isCompleted)
+                .checkOffTitle(done: task.isCompleted)
                 .lineLimit(1)
 
             if noteCount > 0 {

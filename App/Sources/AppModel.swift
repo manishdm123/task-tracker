@@ -36,8 +36,26 @@ final class AppModel {
     var lastError: String?
     /// Presents the New Task panel (+ button and ⌘N).
     var showNewTask = false
-    /// Presents the Badges sheet (Task 9).
+    /// Presents the Badges sheet.
     var showBadges = false
+    /// Tasks completed in the last ~1 s. Lists keep these rows in place (shown as completed)
+    /// until a delayed `revision` bump moves them to Completed (spec 13, step 6).
+    private(set) var recentlyCompleted: Set<UUID> = []
+    /// The level the overlay is showing; nil when none. `LevelUpOverlay` clears it.
+    var levelUp: Int?
+    /// The last habit check-in and the XP it gained; habit rings float that XP.
+    private(set) var lastCheckIn: CheckInGain?
+
+    struct CheckInGain: Equatable {
+        let habitID: UUID
+        let xp: Int
+        /// Distinguishes two check-ins with the same habit and XP.
+        let serial: Int
+    }
+
+    private static let lastCelebratedLevelKey = "lastCelebratedLevel"
+    /// How long a completed row stays in place before it moves.
+    private static let completedHold: Duration = .seconds(1)
 
     private static var storedGamificationEnabled: Bool {
         UserDefaults.standard.object(forKey: "gamificationEnabled") as? Bool ?? true
@@ -53,6 +71,10 @@ final class AppModel {
         observeClockChanges()
         observeGamificationSetting()
         refreshProgress()
+        // No overlay on first launch with existing XP.
+        if UserDefaults.standard.object(forKey: Self.lastCelebratedLevelKey) == nil {
+            UserDefaults.standard.set(progress.level, forKey: Self.lastCelebratedLevelKey)
+        }
     }
 
     /// The one place `progress` is recomputed.
@@ -71,6 +93,19 @@ final class AppModel {
         } catch {
             lastError = String(describing: error)
         }
+        checkLevelUp()
+    }
+
+    /// Shows the level-up overlay once per new level. A level lost by un-completing
+    /// is not celebrated again when it is regained.
+    private func checkLevelUp() {
+        let defaults = UserDefaults.standard
+        // Unset only during init; init stores the current level right after.
+        guard gamificationEnabled, defaults.object(forKey: Self.lastCelebratedLevelKey) != nil else { return }
+        let celebrated = defaults.integer(forKey: Self.lastCelebratedLevelKey)
+        guard progress.level > celebrated else { return }
+        defaults.set(progress.level, forKey: Self.lastCelebratedLevelKey)
+        levelUp = progress.level
     }
 
     private func observeGamificationSetting() {
@@ -85,10 +120,13 @@ final class AppModel {
         let enabled = Self.storedGamificationEnabled
         guard enabled != gamificationEnabled else { return }
         gamificationEnabled = enabled
+        // Nothing earned while off should burst at once, and nothing queued stays on screen.
+        newBadges = []
+        levelUp = nil
         if enabled {
-            // Nothing earned while off should burst at once.
-            UserDefaults.standard.set(progress.level, forKey: "lastCelebratedLevel")
-            newBadges = []
+            UserDefaults.standard.set(progress.level, forKey: Self.lastCelebratedLevelKey)
+        } else {
+            showBadges = false
         }
     }
 
@@ -170,6 +208,48 @@ final class AppModel {
             return
         }
         let open = service.openDescendantCount(of: task)
-        if open > 0 { confirm(open) } else { perform { try service.complete(task) } }
+        if open > 0 { confirm(open) } else { complete(task) }
+    }
+
+    /// Completes a task (and, if asked, its open subtasks), plays the sound, and keeps
+    /// the rows in place for ~1 s before they move to Completed. Every checkbox ends here.
+    func complete(_ task: TaskItem, includeOpenChildren: Bool = false) {
+        var held: Set<UUID> = [task.id]
+        if includeOpenChildren { held.formUnion(service.descendantIDs(of: task)) }
+        let added = held.subtracting(recentlyCompleted)
+        // Insert before the write: the revision bump reloads the lists, which read this set.
+        recentlyCompleted.formUnion(added)
+        guard perform({ try service.complete(task, includeOpenChildren: includeOpenChildren) }) else {
+            recentlyCompleted.subtract(added)
+            return
+        }
+        playCheckOffSound()
+        Task { @MainActor [weak self] in
+            do {
+                try await Task.sleep(for: Self.completedHold)
+            } catch {
+                // Cancelled: release the rows at once rather than hold them forever.
+            }
+            guard let self else { return }
+            recentlyCompleted.subtract(added)
+            revision += 1
+        }
+    }
+
+    private func playCheckOffSound() {
+        let on = UserDefaults.standard.object(forKey: "checkOffSound") as? Bool ?? true
+        guard on, let sound = NSSound(named: "Pop") else { return }
+        sound.stop()
+        sound.play()
+    }
+
+    /// Adds one check-in and records the XP it gained, so the ring can float it.
+    func checkIn(_ habit: Habit) {
+        let before = habitXP(for: habits.currentResult(habit))
+        let saved = perform { try habits.checkIn(habit) }
+        guard saved, gamificationEnabled else { return }
+        let gained = habitXP(for: habits.currentResult(habit)) - before
+        guard gained > 0 else { return }
+        lastCheckIn = CheckInGain(habitID: habit.id, xp: gained, serial: (lastCheckIn?.serial ?? 0) + 1)
     }
 }

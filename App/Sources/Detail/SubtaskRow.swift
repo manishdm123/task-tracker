@@ -6,6 +6,8 @@ struct SubtaskSnapshot: Identifiable {
     let id: UUID
     let title: String
     let isCompleted: Bool
+    /// XP stored on completion; the check-off float shows it.
+    let earnedXP: Int
     /// Label of the subtask's own schedule; nil when it has none.
     let scheduleText: String?
     let isLate: Bool
@@ -31,30 +33,12 @@ struct SubtaskRow: View {
     var body: some View {
         let done = sub.isCompleted
         HStack(spacing: 10) {
-            Button {
+            CheckOffBox(done: done, size: 16, xp: sub.earnedXP) {
                 if let t = liveTask() { model.toggleCompletion(of: t) { pendingOpenChildren = $0 } }
-            } label: {
-                RoundedRectangle(cornerRadius: Theme.checkboxRadius)
-                    .strokeBorder(done ? Theme.success : Theme.muted, lineWidth: 1.5)
-                    .background(RoundedRectangle(cornerRadius: Theme.checkboxRadius)
-                        .fill(done ? Theme.success : .clear))
-                    .frame(width: 16, height: 16)
-                    .overlay {
-                        if done {
-                            Image(systemName: "checkmark").font(.system(size: 9, weight: .bold))
-                                .foregroundStyle(.white)
-                        }
-                    }
-                    .padding(4)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .padding(-4)
-            .accessibilityLabel(done ? "Mark as not done" : "Mark as done")
 
             Text(sub.title)
-                .foregroundStyle(done ? Theme.muted : Theme.text)
-                .strikethrough(done)
+                .checkOffTitle(done: done)
                 .lineLimit(1)
             Spacer(minLength: 8)
             if let text = sub.scheduleText {
@@ -77,9 +61,7 @@ struct SubtaskRow: View {
             titleVisibility: .visible
         ) {
             Button("Complete all") {
-                if let t = liveTask() {
-                    model.perform { try model.service.complete(t, includeOpenChildren: true) }
-                }
+                if let t = liveTask() { model.complete(t, includeOpenChildren: true) }
             }
             Button("Cancel", role: .cancel) {}
         }

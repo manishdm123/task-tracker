@@ -6,6 +6,8 @@ struct TimeListView: View {
     let view: TimeView
     @Binding var selectedTask: UUID?
     @State private var tasks: [TaskItem] = []
+    /// The view `tasks` was loaded for; held rows carry over only within the same view.
+    @State private var loadedView: TimeView?
 
     private var title: String {
         switch view {
@@ -89,8 +91,37 @@ struct TimeListView: View {
     }
 
     private func load() {
-        do { tasks = try model.service.openTasks(in: view) } catch {
+        do {
+            let old = loadedView == view ? tasks : []
+            let next = keepingRecentlyCompleted(old: old, new: try model.service.openTasks(in: view),
+                                                held: model.recentlyCompleted)
+            loadedView = view
+            withAnimation(completedRowsLeave(old: old, new: next) ? .easeInOut(duration: 0.35) : nil) {
+                tasks = next
+            }
+        } catch {
             model.lastError = String(describing: error)
         }
     }
+}
+
+/// Keeps rows completed in the last ~1 s at their old positions, so a checked-off task
+/// stays in place (as completed) until the delayed reload moves it (spec 13, step 6).
+@MainActor
+func keepingRecentlyCompleted(old: [TaskItem], new: [TaskItem], held: Set<UUID>) -> [TaskItem] {
+    guard !held.isEmpty else { return new }
+    var result = new
+    let present = Set(new.map(\.id))
+    for (index, task) in old.enumerated()
+    where held.contains(task.id) && !present.contains(task.id) && !task.isGone && !task.archived {
+        result.insert(task, at: min(index, result.count))
+    }
+    return result
+}
+
+/// True when a completed row leaves the list, so the reload animates it out.
+@MainActor
+func completedRowsLeave(old: [TaskItem], new: [TaskItem]) -> Bool {
+    let ids = Set(new.map(\.id))
+    return old.contains { !$0.isGone && $0.isCompleted && !ids.contains($0.id) }
 }

@@ -5,6 +5,7 @@ import TrackerCore
 private struct DetailSnapshot {
     var title: String
     var isCompleted: Bool
+    var earnedXP: Int
     var scheduleText: String
     var lateText: String?
     var projectName: String?
@@ -26,28 +27,12 @@ struct TaskDetailView: View {
             if let task, let snap, !task.isGone {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(spacing: 12) {
-                        Button {
+                        CheckOffBox(done: snap.isCompleted, size: 22, xp: snap.earnedXP) {
                             model.toggleCompletion(of: task) { pendingOpenChildren = $0 }
-                        } label: {
-                            RoundedRectangle(cornerRadius: Theme.checkboxRadius)
-                                .strokeBorder(snap.isCompleted ? Theme.success : Theme.muted, lineWidth: 1.5)
-                                .background(RoundedRectangle(cornerRadius: Theme.checkboxRadius)
-                                    .fill(snap.isCompleted ? Theme.success : .clear))
-                                .frame(width: 22, height: 22)
-                                .overlay {
-                                    if snap.isCompleted {
-                                        Image(systemName: "checkmark").font(.system(size: 12, weight: .bold))
-                                            .foregroundStyle(.white)
-                                    }
-                                }
-                                .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(snap.isCompleted ? "Mark as not done" : "Mark as done")
                         Text(snap.title)
                             .font(.system(size: 26, weight: .bold))
-                            .strikethrough(snap.isCompleted)
-                            .foregroundStyle(snap.isCompleted ? Theme.muted : Theme.text)
+                            .checkOffTitle(done: snap.isCompleted)
                     }
                     HStack(spacing: 8) {
                         if let late = snap.lateText {
@@ -126,13 +111,13 @@ struct TaskDetailView: View {
             }
             task = t
             snap = DetailSnapshot(
-                title: t.title, isCompleted: t.isCompleted,
+                title: t.title, isCompleted: t.isCompleted, earnedXP: t.earnedXP,
                 scheduleText: model.scheduleLabel(for: t), lateText: lateText,
                 projectName: t.project?.name,
                 subtasks: model.service.subtasks(of: t).map { c in
                     let own = c.schedule != Schedule.none
                     return SubtaskSnapshot(
-                        id: c.id, title: c.title, isCompleted: c.isCompleted,
+                        id: c.id, title: c.title, isCompleted: c.isCompleted, earnedXP: c.earnedXP,
                         scheduleText: own ? model.scheduleLabel(for: c) : nil,
                         isLate: model.service.isLate(c))
                 })

@@ -16,7 +16,7 @@ struct CompleteAllConfirmation: ViewModifier {
             titleVisibility: .visible
         ) {
             Button("Complete all") {
-                model.perform { try model.service.complete(task, includeOpenChildren: true) }
+                model.complete(task, includeOpenChildren: true)
             }
             Button("Cancel", role: .cancel) {}
         }

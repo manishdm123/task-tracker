@@ -4,6 +4,7 @@ import TrackerCore
 /// Top of the sidebar (spec 8.1): level, XP bar, streak and today's goal dots.
 struct PlayerCard: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let p = model.progress
@@ -13,8 +14,7 @@ struct PlayerCard: View {
                 Spacer()
                 Text("\(p.xp) / \(p.next) XP").font(.caption).foregroundStyle(Theme.muted)
             }
-            ProgressView(value: fraction(p))
-                .tint(Theme.accent)
+            xpBar(fraction(p))
             if p.streak > 0 {
                 HStack(spacing: 6) {
                     Image(systemName: "flame.fill").foregroundStyle(Theme.late)
@@ -40,6 +40,26 @@ struct PlayerCard: View {
         let span = p.next - p.floor
         guard span > 0 else { return 1 }
         return min(1, max(0, Double(p.xp - p.floor) / Double(span)))
+    }
+
+    /// The XP bar animates to its new width after each check-off (spec 13, step 5).
+    private func xpBar(_ value: Double) -> some View {
+        Capsule()
+            .fill(Theme.line)
+            .overlay(alignment: .leading) {
+                GeometryReader { geo in
+                    Capsule()
+                        .fill(LinearGradient(colors: [Theme.accent, Color(hex: "#c86bff")],
+                                             startPoint: .leading, endPoint: .trailing))
+                        .frame(width: max(geo.size.width * value, value > 0 ? 6 : 0))
+                }
+            }
+            .frame(height: 6)
+            .animation(reduceMotion ? .easeInOut(duration: 0.2) : .easeOut(duration: 0.6).delay(0.15),
+                       value: value)
+            .accessibilityElement()
+            .accessibilityLabel("Level progress")
+            .accessibilityValue("\(Int((value * 100).rounded())) percent")
     }
 
     private func goalDots(_ p: ProgressSnapshot) -> some View {
