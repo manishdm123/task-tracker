@@ -12,6 +12,14 @@ struct NoteLogView: View {
     private var trimmed: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
+        if task.isGone {
+            EmptyView()
+        } else {
+            log
+        }
+    }
+
+    private var log: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 8) {
                 ZStack(alignment: .topLeading) {
@@ -42,6 +50,7 @@ struct NoteLogView: View {
             }
         }
         .task(id: LoadKey(id: task.id, revision: model.revision)) {
+            guard !task.isGone else { entries = []; return }
             entries = model.service.noteLog(for: task)
         }
     }

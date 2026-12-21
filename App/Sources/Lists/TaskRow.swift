@@ -6,10 +6,18 @@ struct TaskRow: View {
     let task: TaskItem
     var isSelected = false
     /// Called just before the task is deleted, so the list can clear its selection.
-    var onDeleted: () -> Void = {}
+    var onDeleted: (Set<UUID>) -> Void = { _ in }
     @State private var pendingOpenChildren: Int?
 
     var body: some View {
+        if task.isGone {
+            EmptyView()
+        } else {
+            content
+        }
+    }
+
+    @ViewBuilder private var content: some View {
         let _ = model.revision
         let late = model.service.isLate(task)
         let children = task.children ?? []

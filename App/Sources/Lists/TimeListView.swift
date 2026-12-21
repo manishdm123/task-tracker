@@ -68,7 +68,7 @@ struct TimeListView: View {
                 }
                 ForEach(tasks, id: \.id) { task in
                     TaskRow(task: task, isSelected: selectedTask == task.id,
-                            onDeleted: { clearSelection(ifDeleting: task) })
+                            onDeleted: { prune($0) })
                         .onTapGesture { selectedTask = task.id }
                 }
             }
@@ -82,10 +82,10 @@ struct TimeListView: View {
 
     private struct LoadKey: Hashable { let view: TimeView; let revision: Int }
 
-    private func clearSelection(ifDeleting task: TaskItem) {
-        let id = task.id
-        if selectedTask == id { selectedTask = nil }
-        tasks.removeAll { $0.id == id }
+    /// Drops the deleted tasks (and their subtasks) before the delete, so no view reads them.
+    private func prune(_ ids: Set<UUID>) {
+        if let selectedTask, ids.contains(selectedTask) { self.selectedTask = nil }
+        tasks.removeAll { ids.contains($0.id) }
     }
 
     private func load() {

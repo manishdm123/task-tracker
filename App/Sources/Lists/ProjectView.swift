@@ -37,7 +37,7 @@ struct ProjectView: View {
                     ForEach(snap.sections, id: \.0) { section, tasks in
                         sectionHeader(section, count: tasks.count)
                         ForEach(tasks, id: \.id) { task in
-                            TaskTree(task: task, selectedTask: $selectedTask)
+                            TaskTree(task: task, selectedTask: $selectedTask, onDeleted: prune)
                         }
                     }
                     completedSection(snap)
@@ -167,7 +167,7 @@ struct ProjectView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             TaskRow(task: task, isSelected: selectedTask == task.id)
                                 .onTapGesture { selectedTask = task.id }
-                            if let marks = marks(task) {
+                            if !task.isGone, let marks = marks(task) {
                                 Text(marks).font(.caption).foregroundStyle(Theme.muted).padding(.leading, 14)
                             }
                         }
@@ -217,6 +217,17 @@ struct ProjectView: View {
         }
     }
 
+    /// Drops deleted tasks (and subtasks) from the snapshot and selection before the delete.
+    private func prune(_ ids: Set<UUID>) {
+        if let selectedTask, ids.contains(selectedTask) { self.selectedTask = nil }
+        guard var s = snap else { return }
+        s.sections = s.sections.map { ($0.0, $0.1.filter { !ids.contains($0.id) }) }
+            .filter { !$0.1.isEmpty }
+        s.completed = s.completed.map { ($0.0, $0.1.filter { !ids.contains($0.id) }) }
+            .filter { !$0.1.isEmpty }
+        snap = s
+    }
+
     private func saveNotes() {
         let saved = model.perform {
             if let p = try model.service.projects(includeArchived: true).first(where: { $0.id == id }) {
@@ -233,15 +244,24 @@ struct TaskTree: View {
     @Environment(AppModel.self) private var model
     let task: TaskItem
     @Binding var selectedTask: UUID?
+    let onDeleted: (Set<UUID>) -> Void
 
     var body: some View {
         let _ = model.revision
+        if task.isGone {
+            EmptyView()
+        } else {
+            tree
+        }
+    }
+
+    private var tree: some View {
         VStack(alignment: .leading, spacing: 6) {
             TaskRow(task: task, isSelected: selectedTask == task.id,
-                    onDeleted: { if selectedTask == task.id { selectedTask = nil } })
+                    onDeleted: onDeleted)
                 .onTapGesture { selectedTask = task.id }
             ForEach(openChildren, id: \.id) { child in
-                TaskTree(task: child, selectedTask: $selectedTask)
+                TaskTree(task: child, selectedTask: $selectedTask, onDeleted: onDeleted)
                     .padding(.leading, 30)
             }
         }
@@ -249,7 +269,7 @@ struct TaskTree: View {
 
     private var openChildren: [TaskItem] {
         (task.children ?? [])
-            .filter { !$0.isCompleted && !$0.archived }
+            .filter { !$0.isGone && !$0.isCompleted && !$0.archived }
             .sorted { $0.sortOrder != $1.sortOrder ? $0.sortOrder < $1.sortOrder : $0.createdAt < $1.createdAt }
     }
 }

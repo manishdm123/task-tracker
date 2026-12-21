@@ -176,6 +176,11 @@ extension TaskService {
         return !t.isCompleted && !t.archived
     }
 
+    /// Ids of every descendant of `t` (not `t` itself), open or completed.
+    public func descendantIDs(of t: TaskItem) -> Set<UUID> {
+        Set(descendants(of: t).map(\.id))
+    }
+
     public func openDescendantCount(of t: TaskItem) -> Int {
         descendants(of: t).filter { !$0.isCompleted && !$0.archived }.count
     }

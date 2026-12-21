@@ -145,6 +145,19 @@ struct TaskServiceIntegrityTests {
         #expect(try svc.canNest(under: UUID()) == false)
     }
 
+    @Test func descendantIDsCoverWholeSubtree() throws {
+        let (svc, _) = try makeService()
+        let g = try svc.ensureDefaultProject()
+        let p = try mk(svc, "p", in: g)
+        let c = try mk(svc, "c", parent: p)
+        let gc = try mk(svc, "gc", parent: c)
+        let other = try mk(svc, "other", in: g)
+        try svc.complete(c)
+        #expect(svc.descendantIDs(of: p) == [c.id, gc.id])
+        #expect(svc.descendantIDs(of: gc).isEmpty)
+        #expect(!svc.descendantIDs(of: p).contains(other.id))
+    }
+
     @Test func openChildCount() throws {
         let (svc, _) = try makeService()
         let g = try svc.ensureDefaultProject()

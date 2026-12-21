@@ -27,7 +27,8 @@ struct CompleteAllConfirmation: ViewModifier {
 struct TaskContextActions: ViewModifier {
     @Environment(AppModel.self) private var model
     let task: TaskItem
-    let onDeleted: () -> Void
+    /// Called before the delete with the ids of the task and its descendants.
+    let onDeleted: (Set<UUID>) -> Void
     @State private var renaming = false
     @State private var confirmingDelete = false
 
@@ -56,7 +57,7 @@ struct TaskContextActions: ViewModifier {
             .confirmationDialog("Delete “\(task.title)”?", isPresented: $confirmingDelete,
                                 titleVisibility: .visible) {
                 Button("Delete", role: .destructive) {
-                    onDeleted()
+                    onDeleted(model.service.descendantIDs(of: task).union([task.id]))
                     model.perform { try model.service.delete(task) }
                 }
                 Button("Cancel", role: .cancel) {}
@@ -112,12 +113,17 @@ struct RenameTaskSheet: View {
     }
 }
 
+extension TaskItem {
+    /// True once the task is deleted or detached; its properties must not be read.
+    var isGone: Bool { isDeleted || modelContext == nil }
+}
+
 extension View {
     func completeAllConfirmation(for task: TaskItem, pending: Binding<Int?>) -> some View {
         modifier(CompleteAllConfirmation(task: task, pending: pending))
     }
 
-    func taskContextActions(for task: TaskItem, onDeleted: @escaping () -> Void) -> some View {
+    func taskContextActions(for task: TaskItem, onDeleted: @escaping (Set<UUID>) -> Void) -> some View {
         modifier(TaskContextActions(task: task, onDeleted: onDeleted))
     }
 }

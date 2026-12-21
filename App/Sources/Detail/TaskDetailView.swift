@@ -20,7 +20,7 @@ struct TaskDetailView: View {
 
     var body: some View {
         ScrollView {
-            if let task, let snap {
+            if let task, let snap, !task.isGone {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(spacing: 12) {
                         Button {
