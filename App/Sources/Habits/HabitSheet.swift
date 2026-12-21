@@ -36,6 +36,11 @@ struct HabitSheet: View {
         switch period { case .day: "day"; case .week: "week"; case .month: "month" }
     }
 
+    private var appliesFrom: String {
+        switch period { case .day: "Applies from tomorrow"; case .week: "Applies from next week"
+        case .month: "Applies from next month" }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(habitID == nil ? "New habit" : "Edit habit").font(.title2.bold())
@@ -82,8 +87,14 @@ struct HabitSheet: View {
                 }
                 .pickerStyle(.segmented)
             }
-            Stepper(value: $target, in: 1...20) {
-                Text("\(target) per \(unit)")
+            VStack(alignment: .leading, spacing: 4) {
+                Stepper(value: $target, in: 1...20) {
+                    Text("\(target) per \(unit)")
+                }
+                if habitID != nil {
+                    // A new target never changes the current period (spec 12.2: no action subtracts XP).
+                    Text(appliesFrom).font(.caption).foregroundStyle(Theme.muted)
+                }
             }
             HStack {
                 Spacer()
@@ -105,8 +116,7 @@ struct HabitSheet: View {
             if let habitID {
                 guard let h = try model.habits.habits(includeArchived: true).first(where: { $0.id == habitID })
                 else { return }
-                try model.habits.updateHabit(h, name: trimmed, icon: icon, colorHex: colorHex)
-                if model.habits.currentResult(h).target != target { try model.habits.setTarget(h, target) }
+                try model.habits.updateHabit(h, name: trimmed, icon: icon, colorHex: colorHex, target: target)
             } else {
                 created = try model.habits.createHabit(
                     name: trimmed, icon: icon, colorHex: colorHex, target: target, period: period).id

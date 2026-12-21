@@ -111,6 +111,8 @@ struct SidebarView: View {
                     Button("New habit") { showNewHabit = true }
                 } label: {
                     Image(systemName: "plus")
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle())
                 }
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
@@ -141,7 +143,7 @@ struct SidebarView: View {
         }
         .sheet(item: $editingHabit) {
             HabitSheet(habitID: $0.id, name: $0.name, icon: $0.icon, colorHex: $0.colorHex,
-                       target: $0.target, period: $0.period)
+                       target: $0.nextTarget, period: $0.period)
         }
         .confirmationDialog(
             "Archive \(archivingHabit?.name ?? "habit")?",
@@ -210,7 +212,8 @@ struct SidebarView: View {
                     fraction: progress.total == 0 ? 0 : Double(progress.done) / Double(progress.total))
             }
             let loaded = try model.service.projects().map(info)
-            let done = try model.service.completedProjects().map(info)
+            // A deleted completed project is archived: it keeps its XP but leaves the sidebar.
+            let done = try model.service.completedProjects().filter { !$0.archived }.map(info)
             habits = try model.habits.habits().compactMap { HabitInfo.make($0, model: model, detail: false) }
             counts = newCounts
             projects = loaded

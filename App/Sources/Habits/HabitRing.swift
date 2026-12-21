@@ -35,7 +35,15 @@ struct HabitRing: View {
             }
         }
         .frame(width: size, height: size)
-        .overlay { XPFloat(xp: floatXP, trigger: floats, rise: size >= 40 ? 24 : 12) }
+        .overlay {
+            if size >= 40 {
+                XPFloat(xp: floatXP, trigger: floats, rise: 24)
+            } else {
+                // Small ring (sidebar List row): float beside the ring with a short rise,
+                // so the text stays inside the row instead of being clipped by it.
+                XPFloat(xp: floatXP, trigger: floats, rise: 2, leadingInset: size + 6, lift: 0)
+            }
+        }
         .contentShape(Circle())
         .onChange(of: model.lastCheckIn) { _, gain in
             guard let gain, gain.habitID == habitID, model.gamificationEnabled, !reduceMotion else { return }

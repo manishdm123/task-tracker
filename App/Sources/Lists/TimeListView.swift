@@ -44,7 +44,7 @@ struct TimeListView: View {
             return "\(startText) – \(model.format(e) { $0.day().month(.wide) })"
         case .thisMonth: return model.format(todayDate) { $0.month(.wide).year() }
         case .upcoming: return "Beyond this month"
-        case .someday: return "No date yet"
+        case .someday: return "Parked for later"
         }
     }
 

@@ -16,8 +16,10 @@ struct SettingsView: View {
             if gamificationEnabled {
                 Section {
                     Stepper(value: goalBinding, in: 1...10) {
-                        Text("Daily goal: \(model.progress.todayGoal) tasks")
+                        Text("Daily goal: \(model.progress.todayGoal) per day")
                     }
+                    Text("Applies from today")
+                        .font(.caption).foregroundStyle(Theme.muted)
                 }
             }
             Section {

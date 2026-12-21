@@ -114,7 +114,8 @@ private struct Burst: View {
                     .opacity(t > 0 && t < 1 ? 1 - t * t : 0)
                 }
             } keyframes: { _ in
-                LinearKeyframe(0.0, duration: 0.001)
+                // Jump to the start without a velocity spike (a 1 ms keyframe overshoots).
+                MoveKeyframe(0.0)
                 CubicKeyframe(1.0, duration: 0.6, startVelocity: 3, endVelocity: 0)
             }
             .allowsHitTesting(false)
@@ -131,6 +132,8 @@ struct XPFloat: View {
     /// When set, the text starts this far right of the host's leading edge (beside a checkbox,
     /// over the title, as in the mockup). When nil, it is centred on the host (habit rings).
     var leadingInset: CGFloat?
+    /// Where the text starts above the host's centre, in points. Nil: 6 beside a box, 12 centred.
+    var lift: CGFloat?
 
     var body: some View {
         Color.clear
@@ -147,24 +150,26 @@ struct XPFloat: View {
                     }
                 }
             } keyframes: { _ in
+                // Each track jumps to its start with a MoveKeyframe. A 1 ms reset keyframe
+                // hands the next keyframe a huge velocity (the text flipped and flew off).
                 KeyframeTrack(\.y) {
-                    LinearKeyframe(4, duration: 0.001)
+                    MoveKeyframe(4)
                     CubicKeyframe(-rise * 0.35, duration: 0.22)
                     CubicKeyframe(-rise - 8, duration: 0.88)
                 }
                 KeyframeTrack(\.opacity) {
-                    LinearKeyframe(0, duration: 0.001)
+                    MoveKeyframe(0)
                     LinearKeyframe(1, duration: 0.22)
                     LinearKeyframe(1, duration: 0.3)
                     CubicKeyframe(0, duration: 0.58)
                 }
                 KeyframeTrack(\.scale) {
-                    LinearKeyframe(0.8, duration: 0.001)
-                    SpringKeyframe(1.1, duration: 0.22)
+                    MoveKeyframe(0.8)
+                    SpringKeyframe(1.1, duration: 0.22, startVelocity: 0)
                     CubicKeyframe(1.0, duration: 0.88)
                 }
             }
-            .offset(y: leadingInset == nil ? -12 : -6)
+            .offset(y: -(lift ?? (leadingInset == nil ? 12 : 6)))
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

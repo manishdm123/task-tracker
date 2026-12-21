@@ -71,6 +71,9 @@ final class AppModel {
         observeClockChanges()
         observeGamificationSetting()
         refreshProgress()
+        // Badges whose condition holds at launch (for example a streak) are stored now,
+        // without a toast. Their earned date is the launch time.
+        evaluateBadgesSilently()
         // No overlay on first launch with existing XP.
         if UserDefaults.standard.object(forKey: Self.lastCelebratedLevelKey) == nil {
             UserDefaults.standard.set(progress.level, forKey: Self.lastCelebratedLevelKey)
@@ -130,11 +133,22 @@ final class AppModel {
         }
     }
 
+    /// Stores badges earned without a write (launch, a new day, a clock change, wake).
+    /// No toast: only writes the owner made show badges.
+    private func evaluateBadgesSilently() {
+        do {
+            try game.evaluateBadges()
+        } catch {
+            lastError = String(describing: error)
+        }
+    }
+
     /// Bumps `revision` when the day rolls over, the system clock changes, or the Mac wakes,
-    /// so "today" and late states refresh without a timer.
+    /// so "today" and late states refresh without a timer. It also runs the cheap,
+    /// idempotent XP backfill and stores any badge found, silently.
     private func observeClockChanges() {
         let bump: @Sendable (Notification) -> Void = { [weak self] _ in
-            MainActor.assumeIsolated { self?.revision += 1 }
+            MainActor.assumeIsolated { self?.dayOrClockChanged() }
         }
         let center = NotificationCenter.default
         for name in [Notification.Name.NSCalendarDayChanged, .NSSystemClockDidChange] {
@@ -142,6 +156,16 @@ final class AppModel {
         }
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main, using: bump)
+    }
+
+    private func dayOrClockChanged() {
+        do {
+            try service.backfillEarnedXP()
+        } catch {
+            lastError = String(describing: error)
+        }
+        evaluateBadgesSilently()
+        revision += 1
     }
 
     var today: Day { calendar.today(clock) }
@@ -215,7 +239,8 @@ final class AppModel {
     /// the rows in place for ~1 s before they move to Completed. Every checkbox ends here.
     func complete(_ task: TaskItem, includeOpenChildren: Bool = false) {
         var held: Set<UUID> = [task.id]
-        if includeOpenChildren { held.formUnion(service.descendantIDs(of: task)) }
+        // Only rows that were open before the write; completed ones are already in Completed.
+        if includeOpenChildren { held.formUnion(service.openDescendantIDs(of: task)) }
         let added = held.subtracting(recentlyCompleted)
         // Insert before the write: the revision bump reloads the lists, which read this set.
         recentlyCompleted.formUnion(added)

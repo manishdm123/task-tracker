@@ -17,6 +17,12 @@ struct TaskRow: View {
         }
     }
 
+    /// "+15 rescued" only for a rescued task; any other +15 was completed late.
+    private var xpLabel: String {
+        guard task.earnedXP >= XPRules.lateOrRescued else { return "+\(task.earnedXP)" }
+        return task.rescued ? "+\(task.earnedXP) rescued" : "+\(task.earnedXP) late"
+    }
+
     @ViewBuilder private var content: some View {
         let _ = model.revision
         let late = model.service.isLate(task)
@@ -39,7 +45,7 @@ struct TaskRow: View {
             }
             Spacer(minLength: 8)
             if model.gamificationEnabled, task.isCompleted, task.earnedXP > 0 {
-                Text(task.earnedXP >= 15 ? "+\(task.earnedXP) rescued" : "+\(task.earnedXP)")
+                Text(xpLabel)
                     .font(.callout.weight(.medium))
                     .foregroundStyle(Theme.success)
             }

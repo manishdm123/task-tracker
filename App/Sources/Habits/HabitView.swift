@@ -11,6 +11,8 @@ struct HabitInfo: Identifiable, Equatable {
     let count: Int
     let target: Int
     let paused: Bool
+    /// The target from the next period on; differs from `target` while an edit is pending.
+    let nextTarget: Int
     var cells: [PeriodResult] = []
     var percentHit = 0.0
     var best = 0
@@ -30,11 +32,14 @@ struct HabitInfo: Identifiable, Equatable {
         let cur = model.habits.currentResult(h)
         var info = HabitInfo(id: h.id, name: h.name, icon: h.icon, colorHex: h.colorHex,
                              period: h.period, count: cur.count, target: cur.target,
-                             paused: model.habits.isPaused(h, on: model.today))
+                             paused: model.habits.isPaused(h, on: model.today),
+                             nextTarget: model.habits.nextTarget(h))
         if detail {
-            info.cells = model.habits.results(h, lastPeriods: 12)
-            info.percentHit = model.habits.percentHit(h, lastPeriods: 12)
-            info.best = bestRun(model.habits.results(h, lastPeriods: Int.max))
+            // One full history, reused for the grid, % hit and best run.
+            let all = model.habits.results(h, lastPeriods: Int.max)
+            info.cells = Array(all.suffix(12))
+            info.percentHit = TrackerCore.percentHit(info.cells)
+            info.best = bestRun(all)
         }
         return info
     }
@@ -62,7 +67,7 @@ struct HabitView: View {
         .sheet(isPresented: $editing) {
             if let info {
                 HabitSheet(habitID: info.id, name: info.name, icon: info.icon,
-                           colorHex: info.colorHex, target: info.target, period: info.period)
+                           colorHex: info.colorHex, target: info.nextTarget, period: info.period)
             }
         }
     }
