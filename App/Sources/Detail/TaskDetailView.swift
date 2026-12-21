@@ -37,6 +37,7 @@ struct TaskDetailView: View {
                                             .foregroundStyle(.white)
                                     }
                                 }
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(snap.isCompleted ? "Mark as not done" : "Mark as done")

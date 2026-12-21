@@ -36,6 +36,7 @@ struct NewProjectSheet: View {
                                     .fill(icon == sym ? Theme.accentSoft : .clear))
                                 .overlay(RoundedRectangle(cornerRadius: 8)
                                     .strokeBorder(icon == sym ? Theme.accent : Theme.line))
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(sym)

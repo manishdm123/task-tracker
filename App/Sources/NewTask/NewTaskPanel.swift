@@ -36,6 +36,10 @@ struct NewTaskPanel: View {
                 .textFieldStyle(.plain)
                 .font(.system(size: 20, weight: .semibold))
                 .focused($titleFocused)
+                .padding(.horizontal, 10).padding(.vertical, 8)
+                .background(RoundedRectangle(cornerRadius: Theme.rowRadius).fill(Theme.bg))
+                .overlay(RoundedRectangle(cornerRadius: Theme.rowRadius)
+                    .strokeBorder(titleFocused ? Theme.accent.opacity(0.6) : Theme.line))
             TextEditor(text: $notes)
                 .font(.body)
                 .scrollContentBackground(.hidden)
@@ -53,7 +57,8 @@ struct NewTaskPanel: View {
                 Text(saveError).font(.caption).foregroundStyle(.red)
             }
             HStack {
-                Text("⌘↩ save · esc cancel").font(.caption).foregroundStyle(Theme.muted)
+                Text(finalTitle.isEmpty ? "Type a title to add the task" : "⌘↩ save · esc cancel")
+                    .font(.caption).foregroundStyle(Theme.muted)
                 Spacer()
                 Button("Cancel") { dismiss() }
                     .keyboardShortcut(.cancelAction)
@@ -67,8 +72,12 @@ struct NewTaskPanel: View {
         .padding(22)
         .frame(width: 480)
         .background(Theme.sidebar)
-        .task { load() }
-        .onAppear { titleFocused = true }
+        .defaultFocus($titleFocused, true)
+        .task {
+            load()
+            // Focus after the sheet is on screen; setting it in onAppear can be ignored.
+            titleFocused = true
+        }
     }
 
     private var chips: some View {

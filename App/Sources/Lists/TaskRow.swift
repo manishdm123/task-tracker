@@ -38,8 +38,14 @@ struct TaskRow: View {
                                 .foregroundStyle(.white)
                         }
                     }
+                    // A plain button only takes clicks on drawn pixels; the clear centre
+                    // would pass clicks to the row. Make the whole box (plus margin) hit.
+                    .padding(4)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .padding(-4)
+            .accessibilityLabel(task.isCompleted ? "Mark as not done" : "Mark as done")
 
             Text(task.title)
                 .foregroundStyle(task.isCompleted ? Theme.muted : Theme.text)

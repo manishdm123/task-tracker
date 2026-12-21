@@ -19,6 +19,7 @@ struct WhenPicker: View {
                             .padding(.horizontal, 10).padding(.vertical, 6)
                             .background(RoundedRectangle(cornerRadius: 8)
                                 .fill(current == schedule ? Theme.accentSoft : .clear))
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
