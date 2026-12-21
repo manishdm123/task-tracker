@@ -74,6 +74,17 @@ public final class TaskService {
         try context.save()
     }
 
+    public func updateProjectNotes(_ p: Project, notes: String) throws {
+        p.notes = notes
+        p.notesUpdatedAt = clock.now
+        try context.save()
+    }
+
+    public func setProjectDeadline(_ p: Project, _ day: Day?) throws {
+        p.deadlineKey = day?.key
+        try context.save()
+    }
+
     public func deleteProject(_ p: Project) throws {
         if p.isDefault { throw TaskServiceError.cannotDeleteDefault }
         let general = try ensureDefaultProject()

@@ -80,4 +80,23 @@ struct TaskServiceProjectTests {
         let fetched = try svc.projects()
         #expect(fetched.first(where: { $0.isDefault })?.name == "Inbox")
     }
+
+    @Test func updateProjectNotesSetsTimestamp() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let (svc, _) = try makeService(now: now)
+        let p = try svc.createProject(name: "P", icon: "folder", colorHex: "#2fbf71")
+        #expect(p.notesUpdatedAt == nil)
+        try svc.updateProjectNotes(p, notes: "# Goal")
+        #expect(p.notes == "# Goal")
+        #expect(p.notesUpdatedAt == now)
+    }
+
+    @Test func setProjectDeadlineRoundTrips() throws {
+        let (svc, _) = try makeService()
+        let p = try svc.createProject(name: "P", icon: "folder", colorHex: "#2fbf71")
+        try svc.setProjectDeadline(p, Day(year: 2027, month: 1, day: 31))
+        #expect(p.deadlineKey == 20270131)
+        try svc.setProjectDeadline(p, nil)
+        #expect(p.deadlineKey == nil)
+    }
 }
