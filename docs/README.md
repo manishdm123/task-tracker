@@ -8,6 +8,9 @@ A personal macOS productivity app (iPhone later): tasks, projects, habits, gamif
 |---|---|
 | [Design spec](superpowers/specs/2026-12-21-task-tracker-design.md) | All functionality, rules, data model, MCP design, visual design, and the decision log. The source of truth. |
 | [Phase 1 plan](superpowers/plans/2026-12-21-phase1-core-tasks-projects.md) | Core, tasks, projects, views, New Task panel, note log. Its Roadmap lists phases 2–5. |
+| [Phase 2 plan](superpowers/plans/2026-12-21-phase2-habits-gamification.md) | Habits, XP, levels, streaks, badges, check-off effect. |
+| [Phase 3 plan](superpowers/plans/2026-12-21-phase3-overview-timeline-multiselect.md) | Overview, Upcoming timeline, multi-select, drag, weekly summary. |
+| [MCP plan](superpowers/plans/2026-12-21-mcp-agents.md) | AI agent access through MCP. Built after phase 3. |
 | [Mockups](design/mockups/) | HTML mockups. Open them in a browser. |
 
 ## Mockups
@@ -20,7 +23,7 @@ A personal macOS productivity app (iPhone later): tasks, projects, habits, gamif
 
 ## Status
 
-- 2026-12-21: Design approved. Phase 1 plan written. Next: build phase 1.
+- 2026-12-21: Phases 1 and 2 are built and on `main`. Phase 3 and MCP are planned. Next: build phase 3, then MCP, then the Mac extras.
 
 ## Build and run the macOS app
 
