@@ -33,6 +33,7 @@ struct RootView: View {
             Group {
                 if let selectedTask {
                     TaskDetailView(id: selectedTask)
+                        .id(selectedTask)
                 } else {
                     Text("Select a task")
                         .foregroundStyle(Theme.muted)
