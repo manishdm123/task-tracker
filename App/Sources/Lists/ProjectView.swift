@@ -9,6 +9,8 @@ private struct ProjectSnapshot {
     var notes = ""
     var notesUpdatedAt: Date?
     var deadline: Day?
+    var isDefault = false
+    var completedAt: Date?
     var done = 0
     var total = 0
     var sections: [(ProjectSection, [TaskItem])] = []
@@ -24,6 +26,7 @@ struct ProjectView: View {
     @State private var editingNotes = false
     @State private var draft = ""
     @State private var showAllCompleted = false
+    @State private var completing: CompletingProject?
     @FocusState private var notesFocused: Bool
 
     private static let completedLimit = 10
@@ -51,6 +54,7 @@ struct ProjectView: View {
         .contentMargins(.bottom, 86, for: .scrollContent)
         .background(Theme.bg)
         .task(id: LoadKey(id: id, revision: model.revision, all: showAllCompleted)) { load() }
+        .completeProjectFlow(item: $completing)
         .onChange(of: id) { editingNotes = false; showAllCompleted = false }
     }
 
@@ -70,9 +74,21 @@ struct ProjectView: View {
                 Text(s.name)
                     .font(.system(size: 28, weight: .bold))
                     .foregroundStyle(Theme.text)
+                Spacer()
+                if s.completedAt != nil {
+                    Button("Reopen") { reopen() }
+                        .buttonStyle(.bordered)
+                } else if !s.isDefault {
+                    Button("Complete project") { completing = model.completingProject(id: id) }
+                        .buttonStyle(.bordered)
+                }
             }
             HStack(spacing: 8) {
                 pill("\(s.done) of \(s.total) done", color: Theme.muted)
+                if let at = s.completedAt {
+                    pill("Completed \(model.format(at) { $0.day().month(.abbreviated).year() })",
+                         color: Theme.success)
+                }
                 if let d = s.deadline {
                     pill("Deadline \(model.format(d.startDate(in: model.calendar)) { $0.day().month(.abbreviated) })",
                          color: Theme.accent)
@@ -197,7 +213,9 @@ struct ProjectView: View {
 
     private func load() {
         do {
-            guard let p = try model.service.projects(includeArchived: true).first(where: { $0.id == id }) else {
+            let candidates = try model.service.projects(includeArchived: true)
+                + model.service.completedProjects()
+            guard let p = candidates.first(where: { $0.id == id }) else {
                 snap = nil
                 return
             }
@@ -208,6 +226,7 @@ struct ProjectView: View {
             snap = ProjectSnapshot(
                 name: p.name, icon: p.icon, colorHex: p.colorHex, notes: p.notes,
                 notesUpdatedAt: p.notesUpdatedAt, deadline: p.deadlineKey.flatMap(Day.init(key:)),
+                isDefault: p.isDefault, completedAt: p.completedAt,
                 done: progress.done, total: progress.total,
                 sections: model.service.sections(for: p), completed: shown,
                 completedTotal: all.reduce(0) { $0 + $1.1.count })
@@ -227,9 +246,18 @@ struct ProjectView: View {
         snap = s
     }
 
+    private func reopen() {
+        model.perform {
+            if let p = try model.service.completedProjects().first(where: { $0.id == id }) {
+                try model.service.reopenProject(p)
+            }
+        }
+    }
+
     private func saveNotes() {
         let saved = model.perform {
-            if let p = try model.service.projects(includeArchived: true).first(where: { $0.id == id }) {
+            let all = try model.service.projects(includeArchived: true) + model.service.completedProjects()
+            if let p = all.first(where: { $0.id == id }) {
                 try model.service.updateProjectNotes(p, notes: draft)
             }
         }

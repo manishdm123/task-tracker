@@ -59,6 +59,11 @@ struct TaskRow: View {
                 chip("checklist", "\(children.filter(\.isCompleted).count)/\(children.count)")
             }
             Spacer(minLength: 8)
+            if model.gamificationEnabled, task.isCompleted, task.earnedXP > 0 {
+                Text(task.earnedXP >= 15 ? "+\(task.earnedXP) rescued" : "+\(task.earnedXP)")
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(Theme.success)
+            }
             Text(model.scheduleLabel(for: task))
                 .font(.callout)
                 .foregroundStyle(late ? Theme.late : Theme.muted)

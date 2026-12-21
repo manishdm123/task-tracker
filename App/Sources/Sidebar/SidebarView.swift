@@ -16,6 +16,9 @@ struct SidebarView: View {
     @Binding var selection: SidebarSelection?
     @State private var counts: [TimeView: Int] = [:]
     @State private var projects: [ProjectInfo] = []
+    @State private var completedProjects: [ProjectInfo] = []
+    @State private var completedExpanded = false
+    @State private var completing: CompletingProject?
     @State private var showNewProject = false
     @State private var renaming: ProjectInfo?
     @State private var deleting: ProjectInfo?
@@ -58,10 +61,21 @@ struct SidebarView: View {
                         .tag(SidebarSelection.project(p.id))
                         .contextMenu {
                             if !p.isDefault {
+                                Button("Complete project…") { completing = model.completingProject(id: p.id) }
                                 Button("Rename…") { renaming = p }
                                 Button("Delete", role: .destructive) { deleting = p }
                             }
                         }
+                }
+                if !completedProjects.isEmpty {
+                    DisclosureGroup(isExpanded: $completedExpanded) {
+                        ForEach(completedProjects) { p in
+                            ProjectSidebarRow(info: p)
+                                .tag(SidebarSelection.project(p.id))
+                        }
+                    } label: {
+                        Text("Completed projects").foregroundStyle(Theme.muted)
+                    }
                 }
             }
         }
@@ -84,6 +98,7 @@ struct SidebarView: View {
             .padding(.vertical, 10)
         }
         .task(id: model.revision) { load() }
+        .completeProjectFlow(item: $completing)
         .sheet(isPresented: $showNewProject) {
             NewProjectSheet { id in selection = .project(id) }
         }
@@ -113,15 +128,18 @@ struct SidebarView: View {
             for view in TimeView.allCases {
                 newCounts[view] = try model.service.openTasks(in: view).count
             }
-            let loaded = try model.service.projects().map { p -> ProjectInfo in
+            func info(_ p: Project) -> ProjectInfo {
                 let progress = model.service.progress(for: p)
                 return ProjectInfo(
                     id: p.id, isDefault: p.isDefault, name: p.name, icon: p.icon, colorHex: p.colorHex,
                     late: model.service.lateCount(for: p),
                     fraction: progress.total == 0 ? 0 : Double(progress.done) / Double(progress.total))
             }
+            let loaded = try model.service.projects().map(info)
+            let done = try model.service.completedProjects().map(info)
             counts = newCounts
             projects = loaded
+            completedProjects = done
         } catch {
             model.lastError = String(describing: error)
         }
