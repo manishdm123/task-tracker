@@ -150,17 +150,69 @@ struct TaskServiceTaskTests {
         #expect(svc.sections(for: g).map(\.0) == [.late, .today, .thisWeek, .noDate, .someday])
     }
 
+    @Test func deleteOpenRemovesOpenUnderCompleted() throws {
+        let (svc, ctx) = try makeService()
+        let g = try svc.ensureDefaultProject()
+        let p = try svc.createTask(title: "P", schedule: .none, project: g, parent: nil, firstNote: nil)
+        let c = try svc.createTask(title: "C", schedule: .none, project: nil, parent: p, firstNote: nil)
+        _ = try svc.createTask(title: "G", schedule: .none, project: nil, parent: c, firstNote: nil)
+        try svc.complete(c)
+        try svc.delete(p)
+        let all = try ctx.fetch(FetchDescriptor<TaskItem>())
+        #expect(all.count == 1)
+        #expect(all[0].title == "C" && all[0].archived && all[0].parent == nil)
+    }
+
     @Test func historyGroupsNewestFirstAndProgress() throws {
         let (svcA, ctx) = try makeService(now: at(19, 9))
         let g = try svcA.ensureDefaultProject()
         let a = try svcA.createTask(title: "a", schedule: .none, project: g, parent: nil, firstNote: nil)
         let b = try svcA.createTask(title: "b", schedule: .none, project: g, parent: nil, firstNote: nil)
+        let sub = try svcA.createTask(title: "sub", schedule: .none, project: nil, parent: b, firstNote: nil)
+        let arch = try svcA.createTask(title: "arch", schedule: .none, project: g, parent: nil, firstNote: nil)
+        _ = try svcA.createTask(title: "open", schedule: .none, project: g, parent: nil, firstNote: nil)
         try svcA.complete(a)
+        try svcA.complete(arch)
+        try svcA.delete(arch)
         let (svcB, _) = try makeService(now: at(20, 9), ctx: ctx)
-        try svcB.complete(b)
-        let h = svcB.completedHistory(for: g, limit: nil)
-        #expect(h.map(\.0) == [d(20), d(19)])
-        #expect(svcB.completedHistory(for: g, limit: 1).flatMap(\.1).count == 1)
-        #expect(svcB.progress(for: g) == (done: 2, total: 2))
+        try svcB.complete(sub)
+        let (svcC, _) = try makeService(now: at(21, 9), ctx: ctx)
+        try svcC.complete(b)
+        // non-archived: a, b, sub, open = 4 total; done = a, b, sub = 3
+        #expect(svcC.progress(for: g) == (done: 3, total: 4))
+        let h = svcC.completedHistory(for: g, limit: nil)
+        #expect(h.map(\.0) == [d(21), d(20), d(19)])
+        let day19 = Set(h[2].1.map(\.title))
+        #expect(day19 == ["a", "arch"])
+        #expect(h[1].1.map(\.title) == ["sub"])
+        let limited = svcC.completedHistory(for: g, limit: 1)
+        #expect(limited.count == 1 && limited[0].1.count == 1 && limited[0].1[0] === b)
+    }
+
+    @Test func openTasksOrderAndInheritance() throws {
+        let (svc, ctx) = try makeService()
+        let g = try svc.ensureDefaultProject()
+        func mk(_ title: String, _ s: Schedule, parent: TaskItem? = nil) throws -> TaskItem {
+            try svc.createTask(title: title, schedule: s, project: g, parent: parent, firstNote: nil)
+        }
+        let w23 = try mk("w23", .date(d(23)))
+        let w22 = try mk("w22", .date(d(22)))
+        let sameLow = try mk("sameLow", .date(d(22)))
+        let sameHigh = try mk("sameHigh", .date(d(22)))
+        sameLow.sortOrder = 1; sameHigh.sortOrder = 5; w22.sortOrder = 3
+        // equal sortOrder: createdAt decides
+        let (later, _) = try makeService(now: at(21, 11), ctx: ctx)
+        let tie = try later.createTask(title: "tie", schedule: .date(d(22)), project: g, parent: nil, firstNote: nil)
+        tie.sortOrder = 3
+        _ = try mk("sub", .date(d(24)), parent: w23)
+        _ = try mk("week", .week(containing: d(21), calendar: cal))
+        let lateParent = try mk("lp", .date(d(20)))
+        let lateSub = try mk("ls", Schedule.none, parent: lateParent)
+        let ordered = try svc.openTasks(in: .thisWeek).map(\.title)
+        // week starts Mon 21 Dec; first days: week=21, 22s, 23, 24
+        #expect(ordered == ["week", "sameLow", "w22", "tie", "sameHigh", "w23", "sub"])
+        #expect(try svc.openTasks(in: .today).isEmpty)
+        #expect(svc.isLate(lateSub))
+        #expect(!(try svc.openTasks(in: .today)).contains { $0 === lateSub })
     }
 }

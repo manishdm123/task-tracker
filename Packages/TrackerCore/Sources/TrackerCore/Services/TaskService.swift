@@ -118,12 +118,7 @@ extension TaskService {
         t.sortOrder = (siblings.map(\.sortOrder).max() ?? 0) + 1
         context.insert(t)
         if let firstNote, !firstNote.isEmpty {
-            let e = NoteEntry()
-            e.task = t
-            e.body = firstNote
-            e.createdAt = clock.now
-            e.authorRaw = author.raw
-            context.insert(e)
+            makeNote(task: t, body: firstNote, author: author)
         }
         try context.save()
         return t
@@ -180,19 +175,36 @@ extension TaskService {
         if t.isCompleted {
             t.archived = true
         } else {
-            for d in descendants(of: t) {
-                if d.isCompleted {
-                    d.archived = true
-                    d.parent = nil
-                }
+            let all = descendants(of: t)
+            for d in all where d.isCompleted {
+                d.archived = true
+                d.parent = nil
             }
-            for d in descendants(of: t) where !d.isCompleted { context.delete(d) }
+            for d in all where !d.isCompleted { context.delete(d) }
             context.delete(t)
         }
         try context.save()
     }
 
     // MARK: Queries
+
+    @discardableResult
+    private func makeNote(task: TaskItem, body: String, author: Author) -> NoteEntry {
+        let e = NoteEntry()
+        e.task = task
+        e.body = body
+        e.createdAt = clock.now
+        e.authorRaw = author.raw
+        context.insert(e)
+        return e
+    }
+
+    private func scheduleOrder(_ a: TaskItem, _ b: TaskItem) -> Bool {
+        let x = firstDayKey(a), y = firstDayKey(b)
+        if x != y { return x < y }
+        if a.sortOrder != b.sortOrder { return a.sortOrder < b.sortOrder }
+        return a.createdAt < b.createdAt
+    }
 
     private func firstDayKey(_ t: TaskItem) -> Int {
         effectiveSchedule(t).firstDay(calendar: calendar)?.key ?? Int.max
@@ -203,12 +215,7 @@ extension TaskService {
         return try allTasks()
             .filter { !$0.isCompleted && !$0.archived }
             .filter { belongs(effectiveSchedule($0), to: view, today: day, calendar: calendar) }
-            .sorted {
-                let a = firstDayKey($0), b = firstDayKey($1)
-                if a != b { return a < b }
-                if $0.sortOrder != $1.sortOrder { return $0.sortOrder < $1.sortOrder }
-                return $0.createdAt < $1.createdAt
-            }
+            .sorted(by: scheduleOrder)
     }
 
     public func sections(for p: Project) -> [(ProjectSection, [TaskItem])] {
@@ -220,12 +227,7 @@ extension TaskService {
         }
         return ProjectSection.allCases.compactMap { section in
             guard let items = groups[section], !items.isEmpty else { return nil }
-            let sorted = items.sorted {
-                let a = firstDayKey($0), b = firstDayKey($1)
-                if a != b { return a < b }
-                if $0.sortOrder != $1.sortOrder { return $0.sortOrder < $1.sortOrder }
-                return $0.createdAt < $1.createdAt
-            }
+            let sorted = items.sorted(by: scheduleOrder)
             return (section, sorted)
         }
     }
@@ -257,12 +259,7 @@ extension TaskService {
 
     @discardableResult
     public func addNote(to t: TaskItem, body: String, author: Author = .owner) throws -> NoteEntry {
-        let e = NoteEntry()
-        e.task = t
-        e.body = body
-        e.createdAt = clock.now
-        e.authorRaw = author.raw
-        context.insert(e)
+        let e = makeNote(task: t, body: body, author: author)
         try context.save()
         return e
     }
