@@ -14,7 +14,7 @@ extension AppModel {
     /// Text for label parts. `named` adds "Tomorrow" and "This month" (used by the New Task chip).
     func text(for parts: ScheduleLabelParts, named: Bool = false) -> String {
         switch parts {
-        case .none: return named ? "No date" : ""
+        case .none: return named ? "Same as parent" : ""
         case .someday: return "Someday"
         case .date(let day, let diff):
             if diff == 0 { return "Today" }

@@ -34,7 +34,7 @@ public func belongs(_ s: Schedule, to view: TimeView, today: Day, calendar: Cale
 }
 
 public enum ProjectSection: Int, CaseIterable, Sendable {
-    case late, today, thisWeek, thisMonth, later, noDate, someday
+    case late, today, thisWeek, thisMonth, later, someday
 }
 
 public func projectSection(for s: Schedule, today: Day, calendar: Calendar) -> ProjectSection {
@@ -45,5 +45,5 @@ public func projectSection(for s: Schedule, today: Day, calendar: Calendar) -> P
         return section
     }
     if belongs(s, to: .upcoming, today: today, calendar: calendar) { return .later }
-    return s.kind == .someday ? .someday : .noDate
+    return .someday
 }

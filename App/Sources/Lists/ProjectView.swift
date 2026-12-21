@@ -140,7 +140,6 @@ struct ProjectView: View {
         case .thisWeek: "This week"
         case .thisMonth: "This month"
         case .later: "Later"
-        case .noDate: "No date"
         case .someday: "Someday"
         }
     }

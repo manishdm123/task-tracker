@@ -40,7 +40,7 @@ import Foundation
     @Test func somedayOnlyInSomeday() {
         for v in TimeView.allCases { #expect(belongs(.someday, v) == (v == .someday)) }
         for v in TimeView.allCases { #expect(!belongs(Schedule.none, v)) }
-        #expect(projectSection(for: .none, today: today, calendar: cal) == .noDate)
+        #expect(projectSection(for: .none, today: today, calendar: cal) == .someday)
         #expect(projectSection(for: .someday, today: today, calendar: cal) == .someday)
     }
 

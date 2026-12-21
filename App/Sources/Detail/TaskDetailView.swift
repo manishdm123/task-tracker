@@ -54,8 +54,6 @@ struct TaskDetailView: View {
                             pill(late, color: Theme.late)
                         } else if !snap.scheduleText.isEmpty {
                             pill(snap.scheduleText, color: Theme.muted)
-                        } else {
-                            pill("No date", color: Theme.muted)
                         }
                         if let name = snap.projectName { pill(name, color: Theme.accent) }
                     }

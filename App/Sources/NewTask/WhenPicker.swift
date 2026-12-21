@@ -5,12 +5,13 @@ import TrackerCore
 struct WhenPicker: View {
     @Environment(AppModel.self) private var model
     let current: Schedule
+    var hasParent = false
     let onPick: (Schedule) -> Void
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                ForEach(model.quickScheduleChoices, id: \.label) { label, schedule in
+                ForEach(model.quickScheduleChoices(hasParent: hasParent), id: \.label) { label, schedule in
                     Button { onPick(schedule) } label: {
                         Text(label)
                             .font(.system(size: 13, weight: .medium))

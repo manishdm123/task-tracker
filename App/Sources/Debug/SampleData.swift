@@ -44,7 +44,7 @@ enum SampleData {
         try svc.complete(s1)
         let nextMonth = cal.endOfMonth(today).adding(days: 1, calendar: cal)
         _ = try add("Install garden lights", .month(containing: nextMonth, calendar: cal))
-        _ = try add("Choose bathroom fixtures", .none)
+        _ = try add("Choose bathroom fixtures", .someday)
         _ = try add("Research solar panels", .someday)
 
         let yesterday = atDay(-1)

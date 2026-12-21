@@ -25,7 +25,7 @@ struct NewTaskPanel: View {
     private var parsed: QuickEntry {
         parseQuickEntry(title, today: model.today, calendar: model.calendar)
     }
-    private var when: Schedule { manualWhen ?? parsed.schedule ?? Schedule.none }
+    private var when: Schedule { manualWhen ?? parsed.schedule ?? (parent != nil ? Schedule.none : Schedule.someday) }
     private var finalTitle: String {
         (manualWhen == nil && parsed.schedule != nil ? parsed.title : title).trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -85,7 +85,7 @@ struct NewTaskPanel: View {
         HStack(spacing: 8) {
             chip(icon: "calendar", text: whenLabel, active: true) { showWhen = true }
                 .popover(isPresented: $showWhen, arrowEdge: .bottom) {
-                    WhenPicker(current: when) { manualWhen = $0; showWhen = false }
+                    WhenPicker(current: when, hasParent: parent != nil) { manualWhen = $0; showWhen = false }
                 }
             if let parent {
                 chip(icon: "folder", text: parent.project?.name ?? "General", active: false) {}

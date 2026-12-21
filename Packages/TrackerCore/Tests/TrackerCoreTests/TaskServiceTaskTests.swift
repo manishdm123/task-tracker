@@ -147,7 +147,7 @@ struct TaskServiceTaskTests {
         for s in [Schedule.date(d(20)), .date(d(21)), .date(d(23)), .none, .someday] {
             _ = try svc.createTask(title: "t", schedule: s, project: g, parent: nil, firstNote: nil)
         }
-        #expect(svc.sections(for: g).map(\.0) == [.late, .today, .thisWeek, .noDate, .someday])
+        #expect(svc.sections(for: g).map(\.0) == [.late, .today, .thisWeek, .someday])
     }
 
     @Test func deleteOpenRemovesOpenUnderCompleted() throws {
@@ -263,5 +263,68 @@ struct TaskServiceTaskTests {
         _ = a2
         let rows = svc.nestableTasks(in: g).map { "\($0.depth):\($0.task.title)" }
         #expect(rows == ["0:a", "1:a1", "2:a1x", "1:a2", "0:b", "0:orphan", "0:doneKidChild"])
+    }
+
+    // MARK: No date is Someday
+
+    @Test func topLevelNoneIsSomeday() throws {
+        let (svc, _) = try makeService()
+        let g = try svc.ensureDefaultProject()
+        let t = try svc.createTask(title: "t", schedule: .none, project: g, parent: nil, firstNote: nil)
+        #expect(t.schedule == .someday)
+        #expect(try svc.openTasks(in: .someday).contains { $0 === t })
+        #expect(svc.sections(for: g).map(\.0) == [.someday])
+    }
+
+    @Test func subtaskNoneFollowsParent() throws {
+        let (svc, _) = try makeService()
+        let g = try svc.ensureDefaultProject()
+        let p = try svc.createTask(title: "p", schedule: .date(d(23)), project: g, parent: nil, firstNote: nil)
+        let c = try svc.createTask(title: "c", schedule: .none, project: nil, parent: p, firstNote: nil)
+        #expect(c.schedule == .none)
+        #expect(svc.effectiveSchedule(c) == .date(d(23)))
+    }
+
+    @Test func movedSubtaskBecomesSomeday() throws {
+        let (svc, _) = try makeService()
+        let g = try svc.ensureDefaultProject()
+        let work = try svc.createProject(name: "Work", icon: "briefcase", colorHex: "#000000")
+        let p = try svc.createTask(title: "p", schedule: .someday, project: g, parent: nil, firstNote: nil)
+        let c = try svc.createTask(title: "c", schedule: .none, project: nil, parent: p, firstNote: nil)
+        try svc.move(c, to: work)
+        #expect(c.schedule == .someday)
+        #expect(try svc.openTasks(in: .someday).contains { $0 === c })
+        #expect(!svc.isLate(c))
+    }
+
+    @Test func rescheduleNoneOnTopLevelIsSomeday() throws {
+        let (svc, _) = try makeService()
+        let g = try svc.ensureDefaultProject()
+        let t = try svc.createTask(title: "t", schedule: .date(d(23)), project: g, parent: nil, firstNote: nil)
+        try svc.reschedule(t, to: .none)
+        #expect(t.schedule == .someday)
+    }
+
+    @Test func normalizeIsIdempotent() throws {
+        let (svc, ctx) = try makeService()
+        let g = try svc.ensureDefaultProject()
+        let parent = try svc.createTask(title: "p", schedule: .date(d(23)), project: g, parent: nil, firstNote: nil)
+        let sub = try svc.createTask(title: "s", schedule: .none, project: nil, parent: parent, firstNote: nil)
+        let a = TaskItem(), b = TaskItem()
+        a.title = "a"; b.title = "b"
+        a.project = g; b.project = g
+        a.scheduleKindRaw = ScheduleKind.none.rawValue
+        b.scheduleKindRaw = ScheduleKind.none.rawValue
+        b.completedAt = at(20, 9)
+        ctx.insert(a); ctx.insert(b)
+        try ctx.save()
+        #expect(try svc.normalizeNoDate() == 2)
+        #expect(try svc.normalizeNoDate() == 0)
+        #expect(a.schedule == .someday && b.schedule == .someday)
+        #expect(sub.schedule == .none)
+    }
+
+    @Test func noNoDateSection() {
+        #expect(!ProjectSection.allCases.map { "\($0)" }.contains("noDate"))
     }
 }

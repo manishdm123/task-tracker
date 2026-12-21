@@ -17,6 +17,7 @@ struct TaskTrackerApp: App {
             let clock = SystemClock()
             let service = TaskService(context: container.mainContext, clock: clock, calendar: calendar)
             try service.ensureDefaultProject()
+            try service.normalizeNoDate()
             self.container = container
             self.model = AppModel(service: service, calendar: calendar, clock: clock)
             self.startupError = nil

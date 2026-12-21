@@ -37,7 +37,7 @@ struct TaskContextActions: ViewModifier {
             .contextMenu {
                 if !task.isCompleted {
                     Menu("Reschedule") {
-                        ForEach(model.quickScheduleChoices.filter { $0.label != "Next month" }, id: \.label) { choice in
+                        ForEach(model.quickScheduleChoices().filter { $0.label != "Next month" }, id: \.label) { choice in
                             Button(choice.label) {
                                 model.perform { try model.service.reschedule(task, to: choice.schedule) }
                             }

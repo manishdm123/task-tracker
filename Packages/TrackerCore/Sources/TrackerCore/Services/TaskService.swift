@@ -144,7 +144,7 @@ extension TaskService {
             ?? (resolved?.tasks ?? []).filter { $0.parent == nil }
         let t = TaskItem()
         t.title = title
-        t.schedule = schedule
+        t.schedule = (schedule == .none && parent == nil) ? .someday : schedule
         t.project = resolved
         t.parent = parent
         t.createdAt = clock.now
@@ -188,7 +188,10 @@ extension TaskService {
     // MARK: Lateness
 
     public func effectiveSchedule(_ t: TaskItem) -> Schedule {
-        Schedule.effective(own: t.schedule, parent: t.parent.map(effectiveSchedule))
+        let own = t.schedule
+        // No date on a top-level task means Someday; `.none` only follows a parent.
+        if own.kind == .none, t.parent == nil { return .someday }
+        return Schedule.effective(own: own, parent: t.parent.map(effectiveSchedule))
     }
 
     public func isLate(_ t: TaskItem) -> Bool {
@@ -220,16 +223,30 @@ extension TaskService {
     }
 
     public func reschedule(_ t: TaskItem, to s: Schedule) throws {
-        if isLate(t) { t.rescued = true }
-        t.schedule = s
+        if !t.isCompleted && isLate(t) { t.rescued = true }
+        t.schedule = (s == .none && t.parent == nil) ? .someday : s
         try commit()
     }
 
     public func move(_ t: TaskItem, to p: Project) throws {
-        if t.parent != nil { t.parent = nil }
+        if t.parent != nil {
+            t.parent = nil
+            if t.schedule == .none { t.schedule = .someday }
+        }
         t.project = p
         for d in descendants(of: t) { d.project = p }
         try commit()
+    }
+
+    /// One-time on launch: top-level tasks stored as no date become Someday.
+    /// Returns how many changed; running it again returns 0.
+    @discardableResult
+    public func normalizeNoDate() throws -> Int {
+        let stale = try allTasks().filter { $0.parent == nil && $0.schedule == .none }
+        guard !stale.isEmpty else { return 0 }
+        for t in stale { t.schedule = .someday }
+        try commit()
+        return stale.count
     }
 
     public func delete(_ t: TaskItem) throws {

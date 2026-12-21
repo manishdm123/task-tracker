@@ -62,7 +62,7 @@ struct TimeListView: View {
                     .foregroundStyle(Theme.muted)
                     .padding(.bottom, 12)
                 if tasks.isEmpty {
-                    Text("Nothing here.")
+                    Text(view == .someday ? "Nothing parked here." : "Nothing here.")
                         .foregroundStyle(Theme.muted)
                         .padding(.top, 20)
                 }

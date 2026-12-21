@@ -71,9 +71,11 @@ final class AppModel {
     }
 
     /// Quick schedule choices shared by the When picker and the task context menu.
-    var quickScheduleChoices: [(label: String, schedule: Schedule)] {
+    /// With `hasParent`, the first choice is "Same as parent" (a subtask follows its parent).
+    func quickScheduleChoices(hasParent: Bool = false) -> [(label: String, schedule: Schedule)] {
         let cal = calendar, today = today
-        return [
+        let sameAsParent: [(label: String, schedule: Schedule)] = hasParent ? [("Same as parent", Schedule.none)] : []
+        return sameAsParent + [
             ("Today", .date(today)),
             ("Tomorrow", .date(today.adding(days: 1, calendar: cal))),
             ("This week", .week(containing: today, calendar: cal)),
@@ -81,7 +83,6 @@ final class AppModel {
             ("This month", .month(containing: today, calendar: cal)),
             ("Next month", .month(containing: cal.endOfMonth(today).adding(days: 1, calendar: cal), calendar: cal)),
             ("Someday", Schedule.someday),
-            ("No date", Schedule.none),
         ]
     }
 

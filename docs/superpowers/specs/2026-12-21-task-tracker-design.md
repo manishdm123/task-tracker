@@ -14,7 +14,7 @@ The owner wants one place for tasks, projects and habits, with a gentle game lay
 
 ## 2. Goals
 
-1. Add tasks from one place (the New Task panel) with an exact date, a week, a month, Someday, or no date.
+1. Add tasks from one place (the New Task panel) with an exact date, a week, a month, or Someday. A task with no date is Someday.
 2. Group tasks in **Projects**. Every task belongs to a project; the default project is **General**.
 3. Nest tasks to any depth (subtasks).
 4. Attach a timestamped Markdown log to a task: a first note, then follow-ups. Newest entry shows first.
@@ -116,7 +116,7 @@ Main area: the selected list. Detail pane (right): the selected task.
   - `week` — a week window (stored as the Monday of that week).
   - `month` — a month window (stored as the 1st of that month).
   - `someday` — parked by choice. Never late.
-  - `none` — no date. Never late. Shown under "No date" in its project.
+  - `none` — only means "same as parent" on a subtask. A top-level task given no date is stored as `someday`; so is a subtask detached by a move. A one-time launch step converts older top-level `none` tasks to `someday`.
 - Created date.
 - Completed date (empty if open).
 - Completed-by: `owner` or an agent client name.
@@ -132,7 +132,7 @@ Panel contents:
 - Title field. Typing a date phrase sets **When** automatically: "today", "tomorrow", "this week", "next week", "this month", "next month", "someday", weekday names, and explicit dates ("12 Jan"). The phrase is removed from the saved title.
 - Notes field (Markdown). Becomes the first note entry.
 - Chips: **When** (current value), **Project** (preset to the open project, else General), **Add subtask**.
-- **When picker**: left column of quick choices — Today, Tomorrow, This week, Next week, This month, Next month, Someday, No date. Right column: a month calendar; click a day for an exact date.
+- **When picker**: left column of quick choices — Today, Tomorrow, This week, Next week, This month, Next month, Someday. On a subtask, the first choice is "Same as parent". Right column: a month calendar; click a day for an exact date.
 - Footer: "⌘↩ save · esc cancel", **Add task** button.
 
 If the panel is opened while a task is selected, an "Inside: <task>" option makes the new task a subtask.
@@ -161,7 +161,7 @@ All dates use the Mac's local time zone. Weeks start on Monday. Archived and com
 | This Week | `date` in this week, or `week` = this week |
 | This Month | `date` in this month, or a `week` window that overlaps this month (a week spanning two months shows in both), or `month` = this month |
 | Upcoming | `date` / `week` / `month` starting after the current month. Shown as a timeline grouped by week for the next 4 weeks, then by month. |
-| Someday | schedule = `someday` (all projects) |
+| Someday | schedule = `someday` (all projects), which includes tasks with no date |
 | Project | all tasks of that project, in sections (9.7) |
 
 Late tasks never show in Today / This Week / This Month / Upcoming.
@@ -181,7 +181,7 @@ Late tasks appear:
 - as a count next to the project in the sidebar ("1 late");
 - in Overview → "Late, by project".
 
-**Rescue bonus:** completing a task that is late gives +15 XP instead of +10/+5. Rescheduling a late task (to any date/window, Someday, or No date) sets `rescued = true`, so it still earns +15 when completed later.
+**Rescue bonus:** completing a task that is late gives +15 XP instead of +10/+5. Rescheduling a late task (to any date/window or Someday) sets `rescued = true`, so it still earns +15 when completed later.
 
 ### 9.7 Project page
 
@@ -189,7 +189,7 @@ Top to bottom:
 1. Title with large progress pie and the project icon/colour.
 2. Pills: "4 of 9 done", optional "Deadline 31 Jan".
 3. **Project notes card**: one Markdown document about the project (goal, budget, contacts, links). Editable at any time via an Edit button. This is not a log; it is one living text.
-4. Sections of open tasks: **Late** · **Today** · **This week** · **This month** · **Later** (dates/windows after this month) · **No date** · **Someday**. Empty sections are hidden. Each task row shows its date on the right ("Wed", "This week", "January", "12 Jan", "3 days late").
+4. Sections of open tasks: **Late** · **Today** · **This week** · **This month** · **Later** (dates/windows after this month) · **Someday** (includes tasks with no date). Empty sections are hidden. Each task row shows its date on the right ("Wed", "This week", "January", "12 Jan", "3 days late").
 5. **Completed**: history of closed tasks in this project, grouped by completion day (Yesterday, 15 December…), each with XP earned and "rescued" or "via <agent>" marks. Shows the last 10 by default; "show all" expands.
 
 ### 9.8 Completing, un-completing, deleting
@@ -396,7 +396,7 @@ Read (Read-only and Read & modify):
 - `get_stats` — the History data for week / month / year, XP, level, streak.
 
 Write (Read & modify only):
-- `create_task` — title, project, parent, schedule (date / week / month / someday / none), first note.
+- `create_task` — title, project, parent, schedule (date / week / month / someday; none on a top-level task means someday), first note.
 - `update_task` — title, schedule, project, parent.
 - `complete_task`, `uncomplete_task` — earns/removes XP like the owner's action.
 - `add_follow_up` — appends a note entry authored by the client.
@@ -479,3 +479,4 @@ Rules:
 | 2026-12-21: Archived tasks never appear in completed history or progress (spec 9.8 wins) | Owner, final review |
 | 2026-12-21: Task row context menu in Phase 1: Reschedule, Move to project, Rename, Delete | Owner, final review |
 | 2026-12-21: Task detail shows a Subtasks section (below the pills, above the note log) with an "Add subtask" button; the New Task panel has an "Add subtask" chip listing the project's open tasks as a tree | Owner |
+| 2026-12-21: No date is Someday. Top-level tasks with no date are stored as `someday`; `none` only means "same as parent" on a subtask. The "No date" section, picker choice and label are removed | Owner |
