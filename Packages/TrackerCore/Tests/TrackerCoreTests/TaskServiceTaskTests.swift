@@ -82,7 +82,7 @@ struct TaskServiceTaskTests {
         try svc.complete(t)
         try svc.delete(t)
         #expect(t.archived)
-        #expect(svc.completedHistory(for: g, limit: nil).flatMap(\.1).count == 1)
+        #expect(svc.completedHistory(for: g, limit: nil).isEmpty)
         #expect(try svc.openTasks(in: .today).isEmpty)
     }
 
@@ -178,12 +178,12 @@ struct TaskServiceTaskTests {
         try svcB.complete(sub)
         let (svcC, _) = try makeService(now: at(21, 9), ctx: ctx)
         try svcC.complete(b)
-        // non-archived: a, b, sub, open = 4 total; done = a, b, sub = 3
+        // archived tasks are excluded: a, b, sub, open = 4 total; done = a, b, sub = 3
         #expect(svcC.progress(for: g) == (done: 3, total: 4))
         let h = svcC.completedHistory(for: g, limit: nil)
         #expect(h.map(\.0) == [d(21), d(20), d(19)])
         let day19 = Set(h[2].1.map(\.title))
-        #expect(day19 == ["a", "arch"])
+        #expect(day19 == ["a"])
         #expect(h[1].1.map(\.title) == ["sub"])
         let limited = svcC.completedHistory(for: g, limit: 1)
         #expect(limited.count == 1 && limited[0].1.count == 1 && limited[0].1[0] === b)

@@ -4,6 +4,8 @@ import SwiftData
 public enum TaskServiceError: Error, Equatable {
     case cannotDeleteDefault
     case noteLocked
+    case invalidParent
+    case emptyTitle
 }
 
 @MainActor
@@ -18,6 +20,14 @@ public final class TaskService {
         self.calendar = calendar
     }
 
+    /// Saves, and rolls back on failure so a failed save leaves no dirty state.
+    private func commit() throws {
+        do { try context.save() } catch {
+            context.rollback()
+            throw error
+        }
+    }
+
     // MARK: Projects
 
     @discardableResult
@@ -30,7 +40,7 @@ public final class TaskService {
             p.isDefault = true
             p.createdAt = clock.now
             context.insert(p)
-            try context.save()
+            try commit()
             return p
         }
         let sorted = defaults.sorted {
@@ -42,20 +52,22 @@ public final class TaskService {
             for task in dup.tasks ?? [] { task.project = keeper }
             context.delete(dup)
         }
-        if sorted.count > 1 { try context.save() }
+        if sorted.count > 1 { try commit() }
         return keeper
     }
 
-    public func createProject(name: String, icon: String, colorHex: String) throws -> Project {
+    public func createProject(name: String, icon: String, colorHex: String,
+                              deadline: Day? = nil) throws -> Project {
         let all = try context.fetch(FetchDescriptor<Project>())
         let p = Project()
         p.name = name
         p.icon = icon
         p.colorHex = colorHex
         p.createdAt = clock.now
+        p.deadlineKey = deadline?.key
         p.sortOrder = (all.map(\.sortOrder).max() ?? 0) + 1
         context.insert(p)
-        try context.save()
+        try commit()
         return p
     }
 
@@ -71,31 +83,36 @@ public final class TaskService {
 
     public func renameProject(_ p: Project, to name: String) throws {
         p.name = name
-        try context.save()
+        try commit()
     }
 
     public func updateProjectNotes(_ p: Project, notes: String) throws {
         p.notes = notes
         p.notesUpdatedAt = clock.now
-        try context.save()
+        try commit()
     }
 
     public func setProjectDeadline(_ p: Project, _ day: Day?) throws {
         p.deadlineKey = day?.key
-        try context.save()
+        try commit()
     }
 
     public func deleteProject(_ p: Project) throws {
         if p.isDefault { throw TaskServiceError.cannotDeleteDefault }
         let general = try ensureDefaultProject()
         let tasks = p.tasks ?? []
-        for t in tasks where !t.isCompleted { t.project = general }
+        let moving = tasks.filter { !$0.isCompleted }
+        for t in moving {
+            t.project = general
+            // A parent that stays behind (completed) must not keep an open child.
+            if let parent = t.parent, !moving.contains(where: { $0 === parent }) { t.parent = nil }
+        }
         if tasks.contains(where: { $0.isCompleted }) {
             p.archived = true
         } else {
             context.delete(p)
         }
-        try context.save()
+        try commit()
     }
 }
 
@@ -116,8 +133,13 @@ extension TaskService {
     public func createTask(title: String, schedule: Schedule, project: Project?,
                            parent: TaskItem?, firstNote: String?,
                            author: Author = .owner) throws -> TaskItem {
+        if let parent, parent.isCompleted || parent.archived { throw TaskServiceError.invalidParent }
         let resolved: Project?
-        if let parent { resolved = parent.project } else { resolved = try project ?? ensureDefaultProject() }
+        if let parent {
+            resolved = try parent.project ?? ensureDefaultProject()
+        } else {
+            resolved = try project ?? ensureDefaultProject()
+        }
         let siblings = parent.map { $0.children ?? [] }
             ?? (resolved?.tasks ?? []).filter { $0.parent == nil }
         let t = TaskItem()
@@ -131,12 +153,31 @@ extension TaskService {
         if let firstNote, !firstNote.isEmpty {
             makeNote(task: t, body: firstNote, author: author)
         }
-        do { try context.save() } catch {
-            // Drop the half-inserted task so a later save cannot persist it.
-            context.rollback()
-            throw error
-        }
+        try commit()
         return t
+    }
+
+    public func renameTask(_ t: TaskItem, to title: String) throws {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw TaskServiceError.emptyTitle }
+        t.title = trimmed
+        try commit()
+    }
+
+    public func task(id: UUID) throws -> TaskItem? {
+        var d = FetchDescriptor<TaskItem>(predicate: #Predicate { $0.id == id })
+        d.fetchLimit = 1
+        return try context.fetch(d).first
+    }
+
+    /// True when a task with this id exists and is open and not archived.
+    public func canNest(under id: UUID) throws -> Bool {
+        guard let t = try task(id: id) else { return false }
+        return !t.isCompleted && !t.archived
+    }
+
+    public func openDescendantCount(of t: TaskItem) -> Int {
+        descendants(of: t).filter { !$0.isCompleted && !$0.archived }.count
     }
 
     // MARK: Lateness
@@ -164,31 +205,33 @@ extension TaskService {
             x.completedAt = now
             x.completedByRaw = author.raw
         }
-        try context.save()
+        try commit()
     }
 
     public func uncomplete(_ t: TaskItem) throws {
         t.completedAt = nil
         t.completedByRaw = nil
-        try context.save()
+        try commit()
     }
 
     public func reschedule(_ t: TaskItem, to s: Schedule) throws {
         if isLate(t) { t.rescued = true }
         t.schedule = s
-        try context.save()
+        try commit()
     }
 
     public func move(_ t: TaskItem, to p: Project) throws {
         if t.parent != nil { t.parent = nil }
         t.project = p
         for d in descendants(of: t) { d.project = p }
-        try context.save()
+        try commit()
     }
 
     public func delete(_ t: TaskItem) throws {
         if t.isCompleted {
             t.archived = true
+            // Open children keep their project and become top level.
+            for c in t.children ?? [] where !c.isCompleted { c.parent = nil }
         } else {
             let all = descendants(of: t)
             for d in all where d.isCompleted {
@@ -198,7 +241,7 @@ extension TaskService {
             for d in all where !d.isCompleted { context.delete(d) }
             context.delete(t)
         }
-        try context.save()
+        try commit()
     }
 
     // MARK: Queries
@@ -235,7 +278,12 @@ extension TaskService {
 
     public func sections(for p: Project) -> [(ProjectSection, [TaskItem])] {
         let day = today
-        let open = (p.tasks ?? []).filter { $0.parent == nil && !$0.isCompleted && !$0.archived }
+        let open = (p.tasks ?? []).filter { t in
+            guard !t.isCompleted && !t.archived else { return false }
+            // Defensive: a child of a closed or foreign parent is shown at top level.
+            guard let parent = t.parent else { return true }
+            return parent.isCompleted || parent.archived || parent.project !== p
+        }
         var groups: [ProjectSection: [TaskItem]] = [:]
         for t in open {
             groups[projectSection(for: effectiveSchedule(t), today: day, calendar: calendar), default: []].append(t)
@@ -248,7 +296,7 @@ extension TaskService {
     }
 
     public func completedHistory(for p: Project, limit: Int? = nil) -> [(Day, [TaskItem])] {
-        var done = (p.tasks ?? []).filter { $0.completedAt != nil }
+        var done = (p.tasks ?? []).filter { $0.completedAt != nil && !$0.archived }
             .sorted { $0.completedAt! > $1.completedAt! }
         if let limit { done = Array(done.prefix(max(0, limit))) }
         var order: [Day] = []
@@ -262,7 +310,12 @@ extension TaskService {
     }
 
     public func lateCount(for p: Project) -> Int {
-        (p.tasks ?? []).filter { !$0.isCompleted && !$0.archived && isLate($0) }.count
+        (p.tasks ?? []).filter { t in
+            guard !t.isCompleted && !t.archived && isLate(t) else { return false }
+            // A child that only inherits a late parent counts through the parent.
+            if let parent = t.parent, !parent.isCompleted, !parent.archived, isLate(parent) { return false }
+            return true
+        }.count
     }
 
     public func progress(for p: Project) -> (done: Int, total: Int) {
@@ -275,7 +328,7 @@ extension TaskService {
     @discardableResult
     public func addNote(to t: TaskItem, body: String, author: Author = .owner) throws -> NoteEntry {
         let e = makeNote(task: t, body: body, author: author)
-        try context.save()
+        try commit()
         return e
     }
 
@@ -295,6 +348,6 @@ extension TaskService {
         guard isEditable(e) else { throw TaskServiceError.noteLocked }
         e.body = body
         e.editedAt = clock.now
-        try context.save()
+        try commit()
     }
 }
