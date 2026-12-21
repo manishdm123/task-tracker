@@ -83,10 +83,10 @@ struct TaskRow: View {
             let diff = model.calendar.dateComponents(
                 [.day], from: today.startDate(in: model.calendar), to: date).day ?? 0
             if diff == 0 { return "Today" }
-            if (1..<7).contains(diff) { return date.formatted(.dateTime.weekday(.abbreviated)) }
-            return date.formatted(.dateTime.day().month(.abbreviated))
+            if (1..<7).contains(diff) { return model.format(date) { $0.weekday(.abbreviated) } }
+            return model.format(date) { $0.day().month(.abbreviated) }
         case .week: return "This week"
-        case .month: return date.formatted(.dateTime.month(.wide))
+        case .month: return model.format(date) { $0.month(.wide) }
         case .someday: return "Someday"
         case .none: return ""
         }
