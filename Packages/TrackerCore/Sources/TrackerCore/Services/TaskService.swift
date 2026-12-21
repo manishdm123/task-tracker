@@ -109,7 +109,8 @@ public final class TaskService {
             // A parent that stays behind (completed) must not keep an open child.
             if let parent = t.parent, !moving.contains(where: { $0 === parent }) { t.parent = nil }
         }
-        if tasks.contains(where: { $0.isCompleted }) {
+        // A completed project keeps its XP and badge count: archive it, never hard-delete.
+        if p.completedAt != nil || tasks.contains(where: { $0.isCompleted }) {
             p.archived = true
         } else {
             context.delete(p)
@@ -218,6 +219,11 @@ extension TaskService {
     /// Ids of every descendant of `t` (not `t` itself), open or completed.
     public func descendantIDs(of t: TaskItem) -> Set<UUID> {
         Set(descendants(of: t).map(\.id))
+    }
+
+    /// Ids of the open (not completed, not archived) descendants of `t`.
+    public func openDescendantIDs(of t: TaskItem) -> Set<UUID> {
+        Set(descendants(of: t).filter { !$0.isCompleted && !$0.archived }.map(\.id))
     }
 
     public func openDescendantCount(of t: TaskItem) -> Int {

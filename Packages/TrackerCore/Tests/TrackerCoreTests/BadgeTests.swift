@@ -61,6 +61,18 @@ struct BadgeTests {
         #expect(rows[0].earnedAt == at(10))
     }
 
+    @Test func lateInCompletedProjectCounts() throws {
+        let (game, tasks, _, _) = try make()
+        let p = try tasks.createProject(name: "P", icon: "folder", colorHex: "#fff")
+        let late = try (0..<5).map {
+            try tasks.createTask(title: "l\($0)", schedule: .date(d(20)), project: p, parent: nil, firstNote: nil)
+        }
+        try tasks.completeProject(p, openTasks: .complete)
+        for t in late { try tasks.uncomplete(t) }
+        _ = try game.evaluateBadges()
+        #expect(try game.earnedBadges().map(\.0).contains(.late5Seen))
+    }
+
     @Test func hiddenBadgeNotReturned() throws {
         let (game, tasks, _, _) = try make()
         let g = try tasks.ensureDefaultProject()

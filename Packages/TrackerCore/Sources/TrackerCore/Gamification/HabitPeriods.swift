@@ -31,10 +31,11 @@ public struct PeriodResult: Hashable, Sendable {
     }
 }
 
-/// Newest change effective on or before the window's last day. If none,
-/// the oldest change. If no changes, 1.
+/// Newest change effective on or before the window's first day. If none,
+/// the oldest change. If no changes, 1. A target edit is written effective on the
+/// first day of the next period, so a period never changes target once it starts.
 public func target(for window: HabitPeriodWindow, changes: [TargetChange]) -> Int {
-    if let newest = changes.filter({ $0.effectiveDayKey <= window.last.key })
+    if let newest = changes.filter({ $0.effectiveDayKey <= window.first.key })
         .max(by: { $0.effectiveDayKey < $1.effectiveDayKey }) {
         return newest.target
     }
@@ -58,4 +59,11 @@ public func bestRun(_ results: [PeriodResult]) -> Int {
         }
     }
     return best
+}
+
+/// Share of non-paused periods that were filled; 0 when there are none.
+public func percentHit(_ results: [PeriodResult]) -> Double {
+    let live = results.filter { !$0.paused }
+    guard !live.isEmpty else { return 0 }
+    return Double(live.filter(\.filled).count) / Double(live.count)
 }

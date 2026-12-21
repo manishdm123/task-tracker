@@ -34,24 +34,48 @@ public final class HabitService {
         h.period = period
         h.createdAt = clock.now
         h.sortOrder = (all.map(\.sortOrder).max() ?? -1) + 1
-        h.targetChanges = [TargetChange(effectiveDayKey: today.key, target: target)]
+        h.targetChanges = [TargetChange(effectiveDayKey: today.key, target: max(1, target))]
         context.insert(h)
         try commit()
         return h
     }
 
-    public func updateHabit(_ h: Habit, name: String, icon: String, colorHex: String) throws {
+    private func nextWindow(_ h: Habit) -> HabitPeriodWindow {
+        let current = periodWindow(containing: today, period: h.period, calendar: calendar)
+        return periodWindow(containing: current.last.adding(days: 1, calendar: calendar),
+                            period: h.period, calendar: calendar)
+    }
+
+    /// The target the next period will use (the pending edit, if any).
+    public func nextTarget(_ h: Habit) -> Int {
+        target(for: nextWindow(h), changes: h.targetChanges)
+    }
+
+    /// Updates name, icon and colour, and (when given) the target, in one commit.
+    public func updateHabit(_ h: Habit, name: String, icon: String, colorHex: String,
+                            target: Int? = nil) throws {
         h.name = name
         h.icon = icon
         h.colorHex = colorHex
+        if let target { applyTarget(h, target) }
         try commit()
     }
 
+    /// A new target applies from the first day of the next period (spec 12.2:
+    /// no action subtracts XP). Edits in the same period replace the pending one.
     public func setTarget(_ h: Habit, _ target: Int) throws {
-        var changes = h.targetChanges.filter { $0.effectiveDayKey != today.key }
-        changes.append(TargetChange(effectiveDayKey: today.key, target: target))
-        h.targetChanges = changes
+        applyTarget(h, target)
         try commit()
+    }
+
+    private func applyTarget(_ h: Habit, _ newTarget: Int) {
+        let next = nextWindow(h)
+        var changes = h.targetChanges.filter { $0.effectiveDayKey != next.first.key }
+        let t = max(1, newTarget)
+        if target(for: next, changes: changes) != t {
+            changes.append(TargetChange(effectiveDayKey: next.first.key, target: t))
+        }
+        h.targetChanges = changes
     }
 
     public func archive(_ h: Habit) throws {
@@ -137,30 +161,43 @@ public final class HabitService {
 
     private func creationDay(_ h: Habit) -> Day { Day(h.createdAt, calendar: calendar) }
 
-    private func result(_ h: Habit, _ w: HabitPeriodWindow, changes: [TargetChange],
+    /// Summed check-in count per day key, merging duplicate rows.
+    private func dayCounts(_ h: Habit) -> [Int: Int] {
+        var counts: [Int: Int] = [:]
+        for row in h.days ?? [] { counts[row.dayKey, default: 0] += row.count }
+        return counts
+    }
+
+    private func result(_ w: HabitPeriodWindow, counts: [Int: Int], changes: [TargetChange],
                         ranges: [PauseRange], start: Day) -> PeriodResult {
         let lo = max(w.first.key, start.key)
         let hi = w.last.key
-        let counts = (h.days ?? []).reduce(0) {
-            $1.dayKey >= w.first.key && $1.dayKey <= w.last.key ? $0 + $1.count : $0
+        var total = 0
+        var d = w.first
+        while d <= w.last {
+            total += counts[d.key, default: 0]
+            d = d.adding(days: 1, calendar: calendar)
         }
         let paused = ranges.contains { $0.startKey <= hi && ($0.endKey.map { $0 >= lo } ?? true) }
-        return PeriodResult(window: w, count: counts, target: target(for: w, changes: changes), paused: paused)
+        return PeriodResult(window: w, count: total, target: target(for: w, changes: changes), paused: paused)
     }
 
     public func currentResult(_ h: Habit) -> PeriodResult {
         let w = periodWindow(containing: today, period: h.period, calendar: calendar)
-        return result(h, w, changes: h.targetChanges, ranges: h.pauseRanges, start: creationDay(h))
+        return result(w, counts: dayCounts(h), changes: h.targetChanges, ranges: h.pauseRanges,
+                      start: creationDay(h))
     }
 
     /// Oldest first, ending with the current period, not before the creation day.
+    /// Callers that need several stats should load this once and reuse it.
     public func results(_ h: Habit, lastPeriods: Int) -> [PeriodResult] {
         let start = creationDay(h)
         let changes = h.targetChanges, ranges = h.pauseRanges
+        let counts = dayCounts(h)
         var out: [PeriodResult] = []
         var w = periodWindow(containing: today, period: h.period, calendar: calendar)
         while out.count < lastPeriods && w.last >= start {
-            out.append(result(h, w, changes: changes, ranges: ranges, start: start))
+            out.append(result(w, counts: counts, changes: changes, ranges: ranges, start: start))
             let prev = w.first.adding(days: -1, calendar: calendar)
             w = periodWindow(containing: prev, period: h.period, calendar: calendar)
         }
@@ -168,9 +205,7 @@ public final class HabitService {
     }
 
     public func percentHit(_ h: Habit, lastPeriods: Int) -> Double {
-        let live = results(h, lastPeriods: lastPeriods).filter { !$0.paused }
-        guard !live.isEmpty else { return 0 }
-        return Double(live.filter(\.filled).count) / Double(live.count)
+        TrackerCore.percentHit(results(h, lastPeriods: lastPeriods))
     }
 
     public func totalXP(_ h: Habit) -> Int {

@@ -67,6 +67,27 @@ struct TaskServiceProjectTests {
         #expect(try !svc.projects().contains { $0 === p })
     }
 
+    @Test func deleteCompletedProjectArchives() throws {
+        let (svc, _) = try makeService()
+        _ = try svc.ensureDefaultProject()
+        let p = try svc.createProject(name: "P", icon: "folder", colorHex: "#fff")
+        try svc.completeProject(p, openTasks: .complete)
+        try svc.deleteProject(p)
+        #expect(!p.isDeleted && p.archived)
+        #expect(p.earnedXP == 50)
+        #expect(try svc.completedProjects().contains { $0 === p })
+    }
+
+    @Test func openDescendantIDsSkipsCompleted() throws {
+        let (svc, _) = try makeService()
+        let g = try svc.ensureDefaultProject()
+        let root = try svc.createTask(title: "r", schedule: .someday, project: g, parent: nil, firstNote: nil)
+        let a = try svc.createTask(title: "a", schedule: .none, project: g, parent: root, firstNote: nil)
+        let b = try svc.createTask(title: "b", schedule: .none, project: g, parent: root, firstNote: nil)
+        try svc.complete(b)
+        #expect(svc.openDescendantIDs(of: root) == [a.id])
+    }
+
     @Test func cannotDeleteDefault() throws {
         let (svc, _) = try makeService()
         let general = try svc.ensureDefaultProject()

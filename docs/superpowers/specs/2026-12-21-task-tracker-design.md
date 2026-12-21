@@ -190,7 +190,7 @@ Top to bottom:
 2. Pills: "4 of 9 done", optional "Deadline 31 Jan".
 3. **Project notes card**: one Markdown document about the project (goal, budget, contacts, links). Editable at any time via an Edit button. This is not a log; it is one living text.
 4. Sections of open tasks: **Late** · **Today** · **This week** · **This month** · **Later** (dates/windows after this month) · **Someday** (includes tasks with no date). Empty sections are hidden. Each task row shows its date on the right ("Wed", "This week", "January", "12 Jan", "3 days late").
-5. **Completed**: history of closed tasks in this project, grouped by completion day (Yesterday, 15 December…), each with XP earned and "rescued" or "via <agent>" marks. Shows the last 10 by default; "show all" expands.
+5. **Completed**: history of closed tasks in this project, grouped by completion day (Yesterday, 15 December…), each with XP earned and "rescued", "late" or "via <agent>" marks. Shows the last 10 by default; "show all" expands.
 
 ### 9.8 Completing, un-completing, deleting
 
@@ -229,6 +229,7 @@ Top to bottom:
 
 - Name, SF Symbol icon, colour.
 - Target count and period: per **day**, **week**, or **month**.
+- Editing the target applies from the **next** period (tomorrow, next week, next month). The current period keeps its target, so an edit never lowers XP already earned. The edit sheet says when it applies. The period kind cannot change after creation.
 - Pause ranges: list of (start, end) day pairs; end empty while paused.
 - Archived flag (deleting a habit archives it so XP stays).
 - Created date, sort order.
@@ -487,9 +488,12 @@ Rules:
 | 2026-12-21: Task detail shows a Subtasks section (below the pills, above the note log) with an "Add subtask" button; the New Task panel has an "Add subtask" chip listing the project's open tasks as a tree | Owner |
 | 2026-12-21: No date is Someday. Top-level tasks with no date are stored as `someday`; `none` only means "same as parent" on a subtask. The "No date" section, picker choice and label are removed | Owner |
 | 2026-12-21: Frozen task and project XP: `earnedXP` is set at completion and reset to 0 on un-complete or reopen; XP total is their sum (archived included) plus habit XP; one-time backfill for Phase 1 tasks | Builder, Phase 2 plan |
-| 2026-12-21: Frozen habit targets: a target edit appends a target change; a period uses the newest change effective on or before its last day; period kind cannot change after creation | Builder, Phase 2 plan |
+| 2026-12-21: Frozen habit targets: a target edit appends a target change effective on the first day of the next period (edits in the same period replace it); a period uses the newest change effective on or before its **first** day (none: the oldest change); period kind cannot change after creation | Builder, Phase 2 plan; amended at final review |
 | 2026-12-21: Paused periods: a period containing any paused day is shown hatched and excluded from % hit, best run and ring badges; check-ins disabled while paused; earned XP stays | Builder, Phase 2 plan |
 | 2026-12-21: "Zero late" badge needs a hidden `late5Seen` badge, stored the first time total late count is 5 or more; `zeroLate` is earned when `late5Seen` exists and late count is 0 | Builder, Phase 2 plan |
 | 2026-12-21: Level-up overlay shows once: last level shown is kept in local `UserDefaults` (`lastCelebratedLevel`), not in the synced store | Builder, Phase 2 plan |
 | 2026-12-21: Minimal Settings window in Phase 2: Gamification toggle (default on), Daily goal stepper 1-10 (hidden when Gamification is off), Check-off sound toggle (default on); full Settings is Phase 4 | Builder, Phase 2 plan |
 | 2026-12-21: The Gamification switch is stored per Mac (`UserDefaults` key `gamificationEnabled`), not synced; Phase 4 may move settings to the synced store | Builder, Phase 2 plan |
+| 2026-12-21: A habit target edit applies from the next period, not the current one. Why: with the current period taking the new target, raising it mid-period lowered that period's XP (lost ring bonus), which breaks 12.2 "no action subtracts XP" | Controller, final review |
+| 2026-12-21: Badges are also evaluated at launch and on a new day, clock change or wake, silently (stored, no toast). A badge found this way gets earned date = that moment | Builder, final review |
+| 2026-12-21: Deleting a completed project archives it (keeps its +50 XP and its count toward project badges); late open tasks in completed projects count toward the total late count | Builder, final review |

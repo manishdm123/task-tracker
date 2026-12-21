@@ -36,7 +36,7 @@ public final class GameService {
         goal(on: d, changes: try goalChanges())
     }
 
-    /// Adds a change effective today. Changes made today collapse to one row.
+    /// Adds a change effective today, clamped to 1...10. Changes made today collapse to one row.
     public func setDailyGoal(_ g: Int) throws {
         let todays = try context.fetch(FetchDescriptor<GoalChange>())
             .filter { $0.effectiveDayKey == today.key }
@@ -50,7 +50,7 @@ public final class GameService {
             row.effectiveDayKey = today.key
             context.insert(row)
         }
-        row.goal = g
+        row.goal = min(max(g, 1), 10)
         row.createdAt = clock.now
         try commit()
     }
@@ -123,8 +123,10 @@ public final class GameService {
     private func badgeStats(earned: Set<BadgeID>) throws -> BadgeStats {
         let tasks = TaskService(context: context, clock: clock, calendar: calendar)
         let completedTasks = try context.fetch(FetchDescriptor<TaskItem>()).filter { $0.completedAt != nil }.count
-        let completedProjects = try tasks.completedProjects().count
-        let totalLate = try tasks.projects().filter { $0.completedAt == nil }
+        let done = try tasks.completedProjects()
+        let completedProjects = done.count
+        // Late open tasks in every non-archived project, completed ones included.
+        let totalLate = try (tasks.projects() + done.filter { !$0.archived })
             .reduce(0) { $0 + tasks.lateCount(for: $1) }
         var anyRing = false, longest = 0
         for h in try habits.habits(includeArchived: true) {

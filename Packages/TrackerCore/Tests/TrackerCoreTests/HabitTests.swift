@@ -76,15 +76,87 @@ struct HabitTests {
         let rs = now.results(h, lastPeriods: 12)
         let w7 = rs.first { $0.window.first == d(7) }!
         #expect(w7.target == 2 && w7.filled)
-        #expect(now.currentResult(h).target == 4)
+        // The new target applies from the next period.
+        #expect(now.currentResult(h).target == 2)
+        #expect(now.nextTarget(h) == 4)
+        let (next, _) = try makeService(now: at(28), ctx: ctx)
+        #expect(next.currentResult(h).target == 4)
     }
 
-    @Test func setTargetSameDayReplaces() throws {
+    @Test func setTargetSamePeriodReplaces() throws {
         let (svc, _) = try makeService()
         let h = try svc.createHabit(name: "Gym", icon: "x", colorHex: "#fff", target: 2, period: .week)
         try svc.setTarget(h, 5)
+        try svc.setTarget(h, 4)
+        #expect(h.targetChanges.count == 2)
+        #expect(h.targetChanges.contains(TargetChange(effectiveDayKey: d(28).key, target: 4)))
+        #expect(svc.currentResult(h).target == 2)
+        #expect(svc.nextTarget(h) == 4)
+        // Back to the current target: no pending change remains.
+        try svc.setTarget(h, 2)
         #expect(h.targetChanges.count == 1)
-        #expect(svc.currentResult(h).target == 5)
+        #expect(svc.nextTarget(h) == 2)
+    }
+
+    @Test func setTargetMonthlyStartsNextMonth() throws {
+        let (svc, _) = try makeService(now: at(15))
+        let h = try svc.createHabit(name: "M", icon: "x", colorHex: "#fff", target: 2, period: .month)
+        try svc.setTarget(h, 3)
+        #expect(h.targetChanges.contains(TargetChange(effectiveDayKey: Day(year: 2027, month: 1, day: 1).key, target: 3)))
+        #expect(svc.currentResult(h).target == 2)
+    }
+
+    @Test func raisingTargetNeverLowersXP() throws {
+        let (mon, ctx) = try makeService(now: at(21))
+        let h = try mon.createHabit(name: "Gym", icon: "x", colorHex: "#fff", target: 3, period: .week)
+        for _ in 0..<3 { try mon.checkIn(h) }
+        #expect(mon.totalXP(h) == 35)
+        let (wed, _) = try makeService(now: at(23), ctx: ctx)
+        try wed.setTarget(h, 5)
+        #expect(wed.totalXP(h) == 35)
+        #expect(wed.currentResult(h).target == 3)
+        let (next, _) = try makeService(now: at(28), ctx: ctx)
+        #expect(next.currentResult(h).target == 5)
+        #expect(next.totalXP(h) == 35)
+    }
+
+    @Test func targetsClampToOne() throws {
+        let (svc, _) = try makeService()
+        let h = try svc.createHabit(name: "Z", icon: "x", colorHex: "#fff", target: 0, period: .day)
+        #expect(svc.currentResult(h).target == 1)
+        try svc.setTarget(h, -3)
+        #expect(svc.nextTarget(h) == 1)
+    }
+
+    @Test func updateHabitWithTargetInOneCall() throws {
+        let (svc, _) = try makeService()
+        let h = try svc.createHabit(name: "Gym", icon: "x", colorHex: "#fff", target: 2, period: .week)
+        try svc.updateHabit(h, name: "Lift", icon: "dumbbell", colorHex: "#000", target: 3)
+        #expect(h.name == "Lift" && h.icon == "dumbbell" && h.colorHex == "#000")
+        #expect(svc.currentResult(h).target == 2)
+        #expect(svc.nextTarget(h) == 3)
+    }
+
+    @Test func longDailyHistoryTotals() throws {
+        let (svc, ctx) = try makeService()
+        let h = try svc.createHabit(name: "Read", icon: "book", colorHex: "#fff", target: 1, period: .day)
+        let first = d(21).adding(days: -399, calendar: cal)
+        h.createdAt = cal.date(from: DateComponents(year: first.year, month: first.month, day: first.day, hour: 8))!
+        for i in 0..<400 {
+            let row = HabitDay()
+            row.dayKey = first.adding(days: i, calendar: cal).key
+            row.count = 1
+            ctx.insert(row)
+            row.habit = h
+        }
+        try ctx.save()
+        let all = svc.results(h, lastPeriods: Int.max)
+        #expect(all.count == 400)
+        #expect(all.allSatisfy { $0.count == 1 && $0.filled })
+        #expect(svc.totalXP(h) == 400 * 25)
+        #expect(bestRun(all) == 400)
+        #expect(percentHit(Array(all.suffix(12))) == 1)
+        #expect(svc.percentHit(h, lastPeriods: 12) == 1)
     }
 
     @Test func pausedPeriodExcluded() throws {

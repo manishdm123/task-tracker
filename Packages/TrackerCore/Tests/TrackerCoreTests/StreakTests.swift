@@ -61,6 +61,14 @@ struct StreakTests {
         #expect(try g1.dailyGoal(on: d(21)) == 4)
     }
 
+    @Test func dailyGoalClamps() throws {
+        let (g, _, _, _) = try make()
+        try g.setDailyGoal(0)
+        #expect(try g.dailyGoal(on: d(21)) == 1)
+        try g.setDailyGoal(50)
+        #expect(try g.dailyGoal(on: d(21)) == 10)
+    }
+
     @Test func habitCountsOncePerDay() throws {
         let (g, _, hs, ctx) = try make()
         let h = try hs.createHabit(name: "R", icon: "book", colorHex: "#fff", target: 3, period: .day)
