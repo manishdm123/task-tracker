@@ -68,9 +68,9 @@ public final class TaskService {
             }
     }
 
-    public func renameProject(_ p: Project, to name: String) {
+    public func renameProject(_ p: Project, to name: String) throws {
         p.name = name
-        try? context.save()
+        try context.save()
     }
 
     public func deleteProject(_ p: Project) throws {

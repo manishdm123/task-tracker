@@ -72,4 +72,12 @@ struct TaskServiceProjectTests {
         let general = try svc.ensureDefaultProject()
         #expect(throws: TaskServiceError.cannotDeleteDefault) { try svc.deleteProject(general) }
     }
+
+    @Test func renameProjectPersists() throws {
+        let (svc, _) = try makeService()
+        let general = try svc.ensureDefaultProject()
+        try svc.renameProject(general, to: "Inbox")
+        let fetched = try svc.projects()
+        #expect(fetched.first(where: { $0.isDefault })?.name == "Inbox")
+    }
 }
