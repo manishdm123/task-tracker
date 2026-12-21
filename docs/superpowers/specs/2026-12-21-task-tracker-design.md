@@ -301,6 +301,12 @@ Badges view: grid of earned (colour) and locked (grey, with hint) badges.
 
 Every Monday, the first app open shows a card for last week: tasks done, XP earned, rings filled, streak status, late tasks rescued.
 
+### 12.7 Gamification switch
+
+- Settings has a **Gamification** switch (default on). When off, the app hides the player card, XP, levels, streaks, badges, toasts and the level-up overlay. Progress keeps counting and is stored, so nothing is lost.
+- When the switch turns on again, the last celebrated level is set to the current level and pending badge toasts are cleared, so nothing earned while off bursts at once.
+- The switch is stored per Mac in `UserDefaults` (`gamificationEnabled`).
+
 ## 13. Satisfying check-off
 
 On completing a task:

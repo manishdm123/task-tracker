@@ -4,22 +4,90 @@ import Observation
 import SwiftData
 import TrackerCore
 
+/// Value snapshot of gamification state, recomputed in one place when `revision` changes.
+struct ProgressSnapshot: Equatable {
+    var level = 1
+    var xp = 0
+    var floor = 0
+    var next = 0
+    var streak = 0
+    var freezeUsedYesterday = false
+    var todayCount = 0
+    var todayGoal = 3
+}
+
 @Observable @MainActor
 final class AppModel {
     let service: TaskService
+    let habits: HabitService
+    let game: GameService
     let calendar: Calendar
     let clock: any TrackerCore.Clock
     /// Views read this so they re-query after each mutation.
-    var revision: Int = 0
+    var revision: Int = 0 {
+        didSet { refreshProgress() }
+    }
+    /// Level, XP, streak and daily-goal snapshot for the player card and Settings.
+    private(set) var progress = ProgressSnapshot()
+    /// Badges earned since the last toast; Task 9 shows and clears them.
+    var newBadges: [BadgeID] = []
+    /// Mirrors the `gamificationEnabled` setting. Every gamified view reads this one value.
+    private(set) var gamificationEnabled = AppModel.storedGamificationEnabled
     var lastError: String?
     /// Presents the New Task panel (+ button and ⌘N).
     var showNewTask = false
 
-    init(service: TaskService, calendar: Calendar, clock: any TrackerCore.Clock) {
+    private static var storedGamificationEnabled: Bool {
+        UserDefaults.standard.object(forKey: "gamificationEnabled") as? Bool ?? true
+    }
+
+    init(service: TaskService, habits: HabitService, game: GameService,
+         calendar: Calendar, clock: any TrackerCore.Clock) {
         self.service = service
+        self.habits = habits
+        self.game = game
         self.calendar = calendar
         self.clock = clock
         observeClockChanges()
+        observeGamificationSetting()
+        refreshProgress()
+    }
+
+    /// The one place `progress` is recomputed.
+    private func refreshProgress() {
+        do {
+            let level = try game.levelProgress()
+            let streak = try game.streak()
+            let today = self.today
+            let yesterday = today.adding(days: -1, calendar: calendar)
+            progress = ProgressSnapshot(
+                level: level.level, xp: level.xp, floor: level.floor, next: level.next,
+                streak: streak.length,
+                freezeUsedYesterday: streak.frozenDays.contains(yesterday),
+                todayCount: try game.completions(on: today),
+                todayGoal: try game.dailyGoal(on: today))
+        } catch {
+            lastError = String(describing: error)
+        }
+    }
+
+    private func observeGamificationSetting() {
+        NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.syncGamificationSetting() }
+        }
+    }
+
+    private func syncGamificationSetting() {
+        let enabled = Self.storedGamificationEnabled
+        guard enabled != gamificationEnabled else { return }
+        gamificationEnabled = enabled
+        if enabled {
+            // Nothing earned while off should burst at once.
+            UserDefaults.standard.set(progress.level, forKey: "lastCelebratedLevel")
+            newBadges = []
+        }
     }
 
     /// Bumps `revision` when the day rolls over, the system clock changes, or the Mac wakes,
@@ -50,6 +118,8 @@ final class AppModel {
         defer { revision += 1 }
         do {
             try work()
+            let earned = try game.evaluateBadges()
+            if gamificationEnabled { newBadges += earned }
             return true
         } catch {
             lastError = String(describing: error)

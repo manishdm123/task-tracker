@@ -18,8 +18,11 @@ struct TaskTrackerApp: App {
             let service = TaskService(context: container.mainContext, clock: clock, calendar: calendar)
             try service.ensureDefaultProject()
             try service.normalizeNoDate()
+            _ = try service.backfillEarnedXP()
+            let habits = HabitService(context: container.mainContext, clock: clock, calendar: calendar)
+            let game = GameService(context: container.mainContext, clock: clock, calendar: calendar, habits: habits)
             self.container = container
-            self.model = AppModel(service: service, calendar: calendar, clock: clock)
+            self.model = AppModel(service: service, habits: habits, game: game, calendar: calendar, clock: clock)
             self.startupError = nil
         } catch {
             self.container = nil
@@ -40,6 +43,11 @@ struct TaskTrackerApp: App {
             }
         }
         .defaultSize(width: 1180, height: 760)
+        Settings {
+            if let model {
+                SettingsView().environment(model)
+            }
+        }
         .commands {
             if let model {
                 CommandGroup(replacing: .newItem) {

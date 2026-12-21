@@ -68,6 +68,9 @@ struct SidebarView: View {
         .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
         .background(Theme.sidebar)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if model.gamificationEnabled { PlayerCard() }
+        }
         .safeAreaInset(edge: .bottom) {
             HStack {
                 Button { showNewProject = true } label: {
