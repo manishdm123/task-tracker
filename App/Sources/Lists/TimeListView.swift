@@ -74,6 +74,7 @@ struct TimeListView: View {
             .padding(28)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .contentMargins(.bottom, 86, for: .scrollContent)
         .background(Theme.bg)
         .task(id: LoadKey(view: view, revision: model.revision)) { load() }
     }

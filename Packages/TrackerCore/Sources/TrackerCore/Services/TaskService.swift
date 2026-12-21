@@ -131,7 +131,11 @@ extension TaskService {
         if let firstNote, !firstNote.isEmpty {
             makeNote(task: t, body: firstNote, author: author)
         }
-        try context.save()
+        do { try context.save() } catch {
+            // Drop the half-inserted task so a later save cannot persist it.
+            context.rollback()
+            throw error
+        }
         return t
     }
 

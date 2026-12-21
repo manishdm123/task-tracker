@@ -47,6 +47,7 @@ struct ProjectView: View {
                 Text("Project not found").foregroundStyle(Theme.muted).padding(28)
             }
         }
+        .contentMargins(.bottom, 86, for: .scrollContent)
         .background(Theme.bg)
         .task(id: LoadKey(id: id, revision: model.revision, all: showAllCompleted)) { load() }
         .onChange(of: id) { editingNotes = false; showAllCompleted = false }

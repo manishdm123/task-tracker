@@ -6,7 +6,6 @@ struct WhenPicker: View {
     @Environment(AppModel.self) private var model
     let current: Schedule
     let onPick: (Schedule) -> Void
-    @State private var date = Date.distantPast
 
     private var quickChoices: [(String, Schedule)] {
         let cal = model.calendar, today = model.today
@@ -38,7 +37,7 @@ struct WhenPicker: View {
                     .buttonStyle(.plain)
                 }
             }
-            DatePicker("", selection: $date, displayedComponents: .date)
+            DatePicker("", selection: pickBinding, displayedComponents: .date)
                 .datePickerStyle(.graphical)
                 .labelsHidden()
                 .environment(\.calendar, model.calendar)
@@ -46,13 +45,15 @@ struct WhenPicker: View {
                 .frame(width: 240)
         }
         .padding(14)
-        .onAppear {
-            if current.kind == .date, let a = current.anchor { date = a.startDate(in: model.calendar) }
-            else { date = model.today.startDate(in: model.calendar) }
-        }
-        .onChange(of: date) { _, new in
-            let day = Day(new, calendar: model.calendar)
-            if current != .date(day) { onPick(.date(day)) }
-        }
+    }
+
+    /// Displays the current date (or today); only a user selection calls `onPick`.
+    private var pickBinding: Binding<Date> {
+        Binding(
+            get: {
+                if current.kind == .date, let a = current.anchor { return a.startDate(in: model.calendar) }
+                return model.today.startDate(in: model.calendar)
+            },
+            set: { onPick(.date(Day($0, calendar: model.calendar))) })
     }
 }

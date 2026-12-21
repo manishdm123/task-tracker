@@ -20,6 +20,7 @@ struct NewTaskPanel: View {
     @State private var project: Project?
     @State private var parent: TaskItem?
     @State private var showWhen = false
+    @State private var saveError: String?
     @FocusState private var titleFocused: Bool
 
     private var parsed: QuickEntry {
@@ -50,6 +51,9 @@ struct NewTaskPanel: View {
                     }
                 }
             chips
+            if let saveError {
+                Text(saveError).font(.caption).foregroundStyle(.red)
+            }
             HStack {
                 Text("⌘↩ save · esc cancel").font(.caption).foregroundStyle(Theme.muted)
                 Spacer()
@@ -151,10 +155,13 @@ struct NewTaskPanel: View {
         let text = finalTitle
         guard !text.isEmpty else { return }
         let body = notes.trimmingCharacters(in: .whitespacesAndNewlines)
-        model.perform {
+        do {
             try model.service.createTask(title: text, schedule: when, project: project,
                                          parent: parent, firstNote: body.isEmpty ? nil : body)
+            model.revision += 1
+            dismiss()
+        } catch {
+            saveError = "Could not save: \(error)"
         }
-        dismiss()
     }
 }
