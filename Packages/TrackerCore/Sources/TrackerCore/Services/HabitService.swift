@@ -212,6 +212,14 @@ public final class HabitService {
         results(h, lastPeriods: Int.max).reduce(0) { $0 + habitXP(for: $1) }
     }
 
+    /// Day key to the XP this habit earned that day, over all periods.
+    public func xpByDay(_ h: Habit) -> [Int: Int] {
+        let counts = dayCounts(h)
+        return results(h, lastPeriods: Int.max).reduce(into: [:]) { out, r in
+            out.merge(habitXPByDay(result: r, counts: counts, calendar: calendar), uniquingKeysWith: +)
+        }
+    }
+
     public func checkedInHabitCount(on day: Day) throws -> Int {
         try context.fetch(FetchDescriptor<Habit>()).filter { count($0, on: day) > 0 }.count
     }

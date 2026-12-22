@@ -57,7 +57,7 @@ public final class GameService {
 
     // MARK: Completions
 
-    private func completionDay(_ t: TaskItem) -> Day? {
+    func completionDay(_ t: TaskItem) -> Day? {
         t.completedAt.map { Day($0, calendar: calendar) }
     }
 
