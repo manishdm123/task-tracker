@@ -199,6 +199,15 @@ final class AppModel {
         date.formatted(style(Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone)))
     }
 
+    /// A day range in the locale's order, such as "December 21 – 27" or "21 – 27 December".
+    /// The years also show, without `withYear`, when the two days are in different years.
+    func formatRange(_ first: Day, _ last: Day, withYear: Bool = false) -> String {
+        let style = Date.IntervalFormatStyle(calendar: calendar, timeZone: calendar.timeZone)
+            .day().month(.wide)
+        return (withYear ? style.year() : style)
+            .format(first.startDate(in: calendar)..<last.startDate(in: calendar))
+    }
+
     /// Runs a throwing mutation, bumps `revision`, and surfaces any error.
     /// Returns true on success so callers can keep drafts and sheets open on failure.
     @discardableResult

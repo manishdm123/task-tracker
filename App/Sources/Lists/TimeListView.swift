@@ -38,13 +38,8 @@ struct TimeListView: View {
         case .today:
             return model.format(todayDate) { $0.weekday(.wide).day().month(.wide) }
         case .thisWeek:
-            let start = model.calendar.startOfWeek(model.today)
-            let end = model.calendar.endOfWeek(model.today)
-            let s = start.startDate(in: model.calendar), e = end.startDate(in: model.calendar)
-            let startText = start.month == end.month
-                ? model.format(s) { $0.day() }
-                : model.format(s) { $0.day().month(.wide) }
-            return "\(startText) – \(model.format(e) { $0.day().month(.wide) })"
+            return model.formatRange(model.calendar.startOfWeek(model.today),
+                                     model.calendar.endOfWeek(model.today))
         case .thisMonth: return model.format(todayDate) { $0.month(.wide).year() }
         case .upcoming: return "Beyond this month"
         case .someday: return "Parked for later"

@@ -102,15 +102,7 @@ struct OverviewHistoryView: View {
     private func periodLabel(_ l: Loaded) -> String {
         let first = l.report.current.first, last = l.report.current.last
         switch l.period {
-        case .week:
-            let start = date(first), end = date(last)
-            let startText = first.month == last.month
-                ? model.format(start) { $0.day() }
-                : model.format(start) { $0.day().month(.wide) }
-            let endText = last.year == model.today.year
-                ? model.format(end) { $0.day().month(.wide) }
-                : model.format(end) { $0.day().month(.wide).year() }
-            return "\(startText) – \(endText)"
+        case .week: return model.formatRange(first, last, withYear: last.year != model.today.year)
         case .month: return model.format(date(first)) { $0.month(.wide).year() }
         case .year: return model.format(date(first)) { $0.year() }
         }

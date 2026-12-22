@@ -300,7 +300,7 @@ Badges view: grid of earned (colour) and locked (grey, with hint) badges.
 
 ### 12.6 Weekly summary
 
-From the first app open in a new week (even when that is not Monday), a card at the top of Overview and Today shows last week until it is closed: tasks done, XP earned, rings filled, streak status, late tasks rescued. No card when last week had no completions.
+From the first app open in a new week (even when that is not Monday), a card at the top of Overview and Today shows last week until it is closed: tasks done, XP earned, rings filled, streak status, late tasks rescued. No card when last week had no completions. With Gamification off, the card is also hidden when last week had no completed tasks and no rescued ones.
 
 ### 12.7 Gamification switch
 
@@ -336,7 +336,7 @@ Title: Overview, with today's date. A segmented control: **Now** | **History**.
 - KPI cards: Tasks done (vs planned), XP earned, Daily goal hit (days, freezes used), Rescued (late tasks completed). Each with change vs previous period.
 - "Planned" = tasks whose schedule window ends inside the period, done or not. It uses current schedules, so a rescheduled task moves to its new period.
 - Change vs previous period compares the same number of elapsed days (Wednesday compares Mon–Wed with last Mon–Wed). A finished period compares whole with whole.
-- Completions-per-day bar chart (per week for Year), with goal met / missed / freeze legend.
+- Completions-per-day bar chart (per week for Year), with goal met / missed / freeze legend. A freeze day with no completions shows a short bar in the freeze colour; a missed day with none shows no bar.
 
 ## 15. Visual design
 
@@ -511,3 +511,5 @@ Rules:
 | 2026-12-21: Rescued KPI counts tasks completed for +15 XP (late when completed, or rescued earlier) | Builder, Phase 3 plan |
 | 2026-12-21: The Upcoming week groups also cover the current week: a next-month date in a week that spans the month end stays in that week, so the timeline is in date order | Builder, Phase 3 build |
 | 2026-12-21: The Overview habits card is titled "Habits · last 12 periods", because its cells are days for daily habits and months for monthly habits | Builder, Phase 3 build |
+| 2026-12-21: In the History chart, a freeze day with no completions shows a short bar in the freeze colour; a missed day with none shows no bar | Builder, Phase 3 build |
+| 2026-12-21: With Gamification off, the weekly summary card is hidden when last week had no completed tasks and no rescued ones | Builder, Phase 3 build |
