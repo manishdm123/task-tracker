@@ -73,7 +73,8 @@ public final class GameService {
 
     // MARK: Streak
 
-    public func streak() throws -> StreakResult {
+    /// Day key to tasks completed plus habits checked in that day.
+    public func completionCounts() throws -> [Int: Int] {
         var counts: [Int: Int] = [:]
         for t in try context.fetch(FetchDescriptor<TaskItem>()) {
             if let d = completionDay(t) { counts[d.key, default: 0] += 1 }
@@ -85,12 +86,27 @@ public final class GameService {
             perHabitDay[hd.dayKey, default: []].insert(hid)
         }
         for (key, set) in perHabitDay { counts[key, default: 0] += set.count }
+        return counts
+    }
 
+    /// First active day and the met rule, from the stored data.
+    private func goalHistory() throws -> (first: Day?, met: (Day) -> Bool) {
+        let counts = try completionCounts()
         let changes = try goalChanges()
         let first = counts.filter { $0.value > 0 }.keys.min().flatMap { Day(key: $0) }
+        return (first, { d in counts[d.key, default: 0] >= goal(on: d, changes: changes) })
+    }
+
+    public func streak() throws -> StreakResult {
+        let history = try goalHistory()
         return TrackerCore.streak(
-            today: today, firstActiveDay: first,
-            met: { d in counts[d.key, default: 0] >= goal(on: d, changes: changes) },
+            today: today, firstActiveDay: history.first, met: history.met, calendar: calendar)
+    }
+
+    public func dayStatuses(from: Day, to: Day) throws -> [(day: Day, status: DayStatus)] {
+        let history = try goalHistory()
+        return TrackerCore.dayStatuses(
+            from: from, to: to, today: today, firstActiveDay: history.first, met: history.met,
             calendar: calendar)
     }
 

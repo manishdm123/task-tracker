@@ -300,13 +300,14 @@ Badges view: grid of earned (colour) and locked (grey, with hint) badges.
 
 ### 12.6 Weekly summary
 
-Every Monday, the first app open shows a card for last week: tasks done, XP earned, rings filled, streak status, late tasks rescued.
+From the first app open in a new week (even when that is not Monday), a card at the top of Overview and Today shows last week until it is closed: tasks done, XP earned, rings filled, streak status, late tasks rescued. No card when last week had no completions.
 
 ### 12.7 Gamification switch
 
 - Settings has a **Gamification** switch (default on). When off, the app hides the player card, XP, levels, streaks, badges, toasts and the level-up overlay. Progress keeps counting and is stored, so nothing is lost.
 - When the switch turns on again, the last celebrated level is set to the current level and pending badge toasts are cleared, so nothing earned while off bursts at once.
 - The switch is stored per Mac in `UserDefaults` (`gamificationEnabled`).
+- When off, the Overview, weekly summary and bulk actions also hide: goal dots, the XP and Daily goal KPI cards, the met / missed / freeze colours and legend (bars use the accent colour), the rescue hint, XP and streak lines in the weekly summary, and the combined "+N XP" float.
 
 ## 13. Satisfying check-off
 
@@ -331,7 +332,10 @@ Title: Overview, with today's date. A segmented control: **Now** | **History**.
 
 **History tab:**
 - Period switch: Week | Month | Year.
+- ‹ › arrows step to earlier periods. There is no future period.
 - KPI cards: Tasks done (vs planned), XP earned, Daily goal hit (days, freezes used), Rescued (late tasks completed). Each with change vs previous period.
+- "Planned" = tasks whose schedule window ends inside the period, done or not. It uses current schedules, so a rescheduled task moves to its new period.
+- Change vs previous period compares the same number of elapsed days (Wednesday compares Mon–Wed with last Mon–Wed). A finished period compares whole with whole.
 - Completions-per-day bar chart (per week for Year), with goal met / missed / freeze legend.
 
 ## 15. Visual design
@@ -497,3 +501,11 @@ Rules:
 | 2026-12-21: A habit target edit applies from the next period, not the current one. Why: with the current period taking the new target, raising it mid-period lowered that period's XP (lost ring bonus), which breaks 12.2 "no action subtracts XP" | Controller, final review |
 | 2026-12-21: Badges are also evaluated at launch and on a new day, clock change or wake, silently (stored, no toast). A badge found this way gets earned date = that moment | Builder, final review |
 | 2026-12-21: Deleting a completed project archives it (keeps its +50 XP and its count toward project badges); late open tasks in completed projects count toward the total late count | Builder, final review |
+| 2026-12-21: "Planned" for a period = tasks whose schedule window ends inside the period, done or not; computed from current schedules, so a rescheduled task moves to its new period | Builder, Phase 3 plan |
+| 2026-12-21: Change vs previous period compares the same number of elapsed days; a finished period compares whole with whole | Builder, Phase 3 plan |
+| 2026-12-21: History has ‹ › arrows to step to earlier periods (without them, History is empty every Monday morning); there is no future period | Builder, Phase 3 plan |
+| 2026-12-21: Historic freezes use the same walk as the current streak, repeated for each earlier streak; a calendar week still has only one freeze in total | Builder, Phase 3 plan |
+| 2026-12-21: Weekly summary shows from the first app open in a new week, even when that is not Monday, as a card at the top of Overview and Today until it is closed; skipped when last week had no completions | Builder, Phase 3 plan |
+| 2026-12-21: Bulk Move skips tasks already in the target project, and moves a selected parent with its subtasks still nested | Builder, Phase 3 plan |
+| 2026-12-21: Multi-select covers open tasks only; completed rows keep single selection | Builder, Phase 3 plan |
+| 2026-12-21: Rescued KPI counts tasks completed for +15 XP (late when completed, or rescued earlier) | Builder, Phase 3 plan |

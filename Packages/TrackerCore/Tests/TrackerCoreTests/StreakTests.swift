@@ -150,4 +150,61 @@ struct StreakTests {
         #expect(try g.totalXP() == 100)
         #expect(try g.levelProgress().level == 2)
     }
+
+    // MARK: Day statuses
+
+    /// Statuses of `from...to` when the days in `met` are met and the first one is the first active day.
+    func statuses(met: [Int], today: Int, from: Int, to: Int) -> [DayStatus] {
+        let days = Set(met.map { d($0) })
+        return dayStatuses(from: d(from), to: d(to), today: d(today), firstActiveDay: days.min(),
+                           met: { days.contains($0) }, calendar: cal).map(\.status)
+    }
+
+    @Test func oneFreezePerWeekAcrossStreaks() {
+        #expect(statuses(met: [21, 23, 25, 27], today: 27, from: 21, to: 27)
+                == [.met, .missed, .met, .missed, .met, .frozen, .met])
+    }
+
+    @Test func earlierStreakKeepsItsFreeze() {
+        let met = [7, 8, 10, 11, 21]
+        #expect(statuses(met: met, today: 21, from: 9, to: 9) == [.frozen])
+        #expect(statuses(met: met, today: 21, from: 12, to: 20) == Array(repeating: .missed, count: 9))
+        #expect(statuses(met: met, today: 21, from: 21, to: 21) == [.met])
+    }
+
+    @Test func trimmedFreezeLeavesItsWeekUnspent() {
+        // As of the 21st, the walk tries to freeze the 20th, but no met day follows in that streak.
+        #expect(statuses(met: [15, 17, 21], today: 21, from: 16, to: 20)
+                == [.frozen, .met, .missed, .missed, .missed])
+    }
+
+    @Test func todayNotMetIsOpen() {
+        #expect(statuses(met: [21], today: 22, from: 20, to: 23) == [.inactive, .met, .open, .inactive])
+    }
+
+    @Test func currentFreezesMatchStreak() {
+        for (met, today) in [([21, 23, 25, 27], 27), ([7, 8, 10, 11, 21], 21)] {
+            let days = Set(met.map { d($0) })
+            let current = streak(today: d(today), firstActiveDay: days.min(),
+                                 met: { days.contains($0) }, calendar: cal)
+            let all = dayStatuses(from: d(1), to: d(today), today: d(today), firstActiveDay: days.min(),
+                                  met: { days.contains($0) }, calendar: cal)
+            // The current streak covers its met and frozen days, back from today.
+            let oldest = d(today).adding(days: 1 - current.length - current.frozenDays.count, calendar: cal)
+            let frozen = all.filter { $0.status == .frozen && $0.day >= oldest }.map(\.day)
+            #expect(Array(frozen.reversed()) == current.frozenDays)
+        }
+    }
+
+    @Test func goalHistoryUsedPerDay() throws {
+        let ctx = ModelContext(try TrackerStore.makeContainer(inMemory: true, cloudKitContainerID: nil))
+        done(ctx, on: 21, count: 3)
+        try ctx.save()
+        let (g, _, _, _) = try make(now: at(22), ctx: ctx)
+        try g.setDailyGoal(5)
+        let r = try g.dayStatuses(from: d(21), to: d(22))
+        #expect(r.map(\.day) == [d(21), d(22)])
+        #expect(r.map(\.status) == [.met, .open])
+        #expect(try g.completionCounts() == [20261221: 3])
+    }
 }
