@@ -21,7 +21,7 @@ Task Tracker.app  AgentListener → AgentToolbox → TaskService / HabitService 
 
 **Spec:** `docs/superpowers/specs/2026-12-21-task-tracker-design.md` — sections 6.2, 9.4 and 9.7 (agent marks), 17, 18 (AgentActivity), 19, 20.
 
-**Depends on:** Tasks 1 and 2 of the [Phase 3 plan](2026-12-21-phase3-overview-timeline-multiselect.md) (`StatsService`), for `get_overview` and `get_stats`.
+**Starts from:** `main` at `3405f14` with Phase 3 merged (192 core tests pass). This plan was revised on 2026-12-22 against that code.
 
 ## Global Constraints
 
@@ -35,11 +35,22 @@ The Global Constraints of the Phase 1 and Phase 2 plans still bind. In addition:
 - **AgentActivity and the client list are local** (`cloudKitDatabase: .none`), never synced. Activity is kept 90 days.
 - **Synced model changes are additive only:** new fields are optional.
 - **stdout of the helper carries MCP messages only.** Diagnostics go to stderr, and never include tokens or task content.
+- **Prune, then delete.** Reading a deleted SwiftData object crashes a view. Any delete that does not start in the view itself (Undo) first goes through `AppModel.removeFromViews` (Task 5).
+- **The owner's real data is never test data.** Every run of the app or helper in this plan uses a test copy: build with `PRODUCT_BUNDLE_IDENTIFIER=com.personal.tasktracker.mcptest` into its own derived data folder. It has its own container and socket. Quit only the process you started.
 - Tool names, exactly: `list_projects`, `get_project`, `list_tasks`, `get_task`, `search`, `list_habits`, `get_overview`, `get_stats`, `create_task`, `update_task`, `complete_task`, `uncomplete_task`, `add_follow_up`, `create_project`, `update_project_notes`, `check_in_habit`.
 
 ## Verified before planning (2026-12-21)
 
 A throwaway test on this Mac: a sandboxed, ad-hoc signed program can create a Unix socket in its container, and a program outside the sandbox can connect to it and exchange data. The path is 73 bytes for this app (the limit is 104). **Not verified:** whether macOS shows its "would like to access data from other apps" prompt when the client is Terminal or Claude Desktop. Task 6 checks it.
+
+On 2026-12-22: SDK `1.0.0` is the newest release. It needs Swift 6.2.3 (this Mac has 6.4.4) and macOS 15, and has `StdioTransport` and `Server.waitUntilFinished()`.
+
+## Reuse from Phase 3
+
+- `bulkComplete([task], by:includeOpenChildren:)` returns the ids it completed and their XP. `complete_task` uses it; the ids are its undo data.
+- `applySchedule` holds the rescue rule, and `relocate` moves a task with its descendants. `updateTask` and `setParent` use them; neither saves by itself.
+- `StatsService.overviewNow()` and `report(_:offset:)` give `get_overview` and `get_stats`.
+- `CheckOffBox` plays its effect only after a click in that box, so agent completions are already quiet.
 
 ## Builder calls in this plan (add each to spec §22 in Task 1)
 
@@ -50,6 +61,9 @@ A throwaway test on this Mac: a sandboxed, ad-hoc signed program can create a Un
 5. **New optional synced fields:** `TaskItem.createdByRaw`, `Project.createdByRaw`, `Project.notesUpdatedByRaw`, so the marks also show on other Macs. Empty means the owner.
 6. **The tool list follows the access mode** when the client starts. After a mode change the client must be restarted to see new tools; a call is always checked against the current mode.
 7. **MCP is built before the Mac extras phase.** It does not need the menu bar item: the app keeps running when its window is closed. After Quit, the next agent call starts it hidden.
+8. **Agent completions can level up and earn badges**, shown like the owner's. They have no sound, no burst and no 1 s hold: the row moves at once.
+9. **One running copy.** The helper talks to a running app with its bundle id, wherever that app is, and starts its own app only when none runs. A listener never replaces the socket of a live copy. Two copies would write one store.
+10. **The app gets an install step** (`scripts/install.sh`): a Release build in `/Applications`. The helper path in a client's setup then stays the same after each rebuild.
 
 ## Review Focus
 
@@ -58,6 +72,8 @@ A throwaway test on this Mac: a sandboxed, ad-hoc signed program can create a Un
 3. **Bad input from a model:** unknown id, misspelled tool, wrong type, "2027-02-30", an empty title, a parent that is its own descendant → an error naming the argument, no change, no crash. → tests in Tasks 2 and 3.
 4. **Large store:** `list_tasks` on thousands of tasks stays under the 1 MiB reply limit and says the result is cut. → test in Task 2.
 5. **Token revoked while the client runs:** the next call fails; other clients keep working. → test in Task 4.
+6. **Undo of a created task or project that is open on screen:** the pane closes, nothing crashes. → on-screen check in Task 5.
+7. **Two copies of the app** (`/Applications` and a development build): the second shows a message and leaves the socket alone. → test in Task 4.
 
 ## File map
 
@@ -65,7 +81,8 @@ A throwaway test on this Mac: a sandboxed, ad-hoc signed program can create a Un
 |---|---|
 | `Packages/TrackerCore/Sources/TrackerAgent/` (new target, depends on TrackerCore) | JSON values, tool catalogue, handlers, activity, clients, socket listener and client |
 | `Packages/TrackerCore/Tests/TrackerAgentTests/` | Tests for the above |
-| `Helper/Sources/main.swift` | stdio MCP server; starts the app |
+| `Helper/Sources/` | stdio MCP server; starts the app |
+| `scripts/install.sh`, `scripts/mcp-smoke.py` | Install to `/Applications`; end-to-end check of the helper |
 | `App/Sources/Agents/` | Hosting the listener, AI Agents settings |
 
 ---
@@ -93,7 +110,7 @@ A throwaway test on this Mac: a sandboxed, ad-hoc signed program can create a Un
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** `swift test`. Expected: all pass.
 - [ ] **Step 5: Check the migration:** copy the store files from `~/Library/Containers/com.personal.tasktracker/Data/Library/Application Support/` to the scratchpad, open the copy with the new schema, and compare task and project counts before and after. Never open the original in a test.
-- [ ] **Step 6: Update the spec:** the seven builder calls in §22; §17.2, §17.3, §18 and §19 to match.
+- [ ] **Step 6: Update the spec:** the ten builder calls in §22; §17.2, §17.3, §18 and §19 to match.
 - [ ] **Step 7: Commit** `"Add agent local store, clients and author marks"`.
 
 ---
@@ -123,7 +140,7 @@ Results (ids are UUID strings; days are `YYYY-MM-DD`; times are ISO 8601 with of
 | `search` | `text`, `limit` = 50 (1–200) | `tasks`, `projects`, `truncated` |
 | `list_habits` | — | `habits`: id, name, period, count, target, filled, paused, percent_hit, best_run |
 | `get_overview` | — | `today`, `this_week`, `this_month` (open tasks, done count), `late_by_project`, `habits` |
-| `get_stats` | `period` (`week`, `month`, `year`), `offset` = 0 (≤ 0) | the `StatsReport` fields + `total_xp`, `level`, `streak_days` |
+| `get_stats` | `period` (`week`, `month`, `year`), `offset` = 0 (≤ 0) | `current` and `previous` (first, last, done, planned, xp, goal_days_met, goal_days_elapsed, freezes_used, rescued, rings_filled); `bars` of the current period (first, last, count, status); `total_xp`, `level`, `streak_days` |
 
 Task summary: id, title, project_id, project, parent_id, when, late, days_late, completed_at, completed_by, created_by, open_subtasks, note_count.
 
@@ -169,6 +186,7 @@ Order for a write: validate, take the undo snapshot, save the change, then save 
 
 - [ ] **Step 1: Write the failing tests**
   - Per tool: success with marks (`completedByRaw`, `createdByRaw`, note author) and one activity row with a readable summary ("Completed “Order tiles” (+15 XP)").
+  - `agentBulkCompleteMarksEveryTask`: with `include_subtasks`, the parent and each subtask carry the client's name.
   - `readOnlyRejectsEveryWrite` over the whole catalogue: `read_only`, no change, no row.
   - `openSubtasksNeedFlag`: error contains "2 open subtasks"; with the flag, all three are completed.
   - `agentXPEqualsOwnerXP`: 10, 5 and 15.
@@ -193,11 +211,11 @@ Order for a write: validate, take the undo snapshot, save the change, then save 
 - Produces:
   - `AgentRequest: Codable { v: Int; token: String; op: Op (list | call); tool: String?; arguments: [String: JSONValue]? }`; `AgentReply: Codable { tools: [AgentTool]?; result: JSONValue?; error: AgentError? }`; `AgentWire.version = 1`. Another version → `internal`, "Update the helper path in your AI client".
   - `AgentWire.socketPath(home: String, bundleID: String) -> String` = `<home>/Library/Containers/<bundleID>/Data/agent.sock`.
-  - `public final class AgentListener: Sendable`, `init(path:handler: @escaping @Sendable (AgentRequest) async -> AgentReply)`, `start() throws`, `stop()`. It removes a stale socket file, sets mode 0600, checks `getpeereid`, limits a request to 1 MiB and 10 s, handles up to 8 connections at once, and ignores SIGPIPE on its sockets. `stop()` closes connections and removes the file.
+  - `public final class AgentListener: Sendable`, `init(path:requestTimeout: Duration = .seconds(10), handler: @escaping @Sendable (AgentRequest) async -> AgentReply)`, `start() throws`, `stop()`. If a listener answers on the path, `start()` throws `.anotherCopyRunning` and leaves the file; otherwise it removes a stale socket file. It sets mode 0600, checks `getpeereid`, limits a request to 1 MiB and `requestTimeout`, handles up to 8 connections at once, and ignores SIGPIPE on its sockets. `stop()` closes connections and removes the file.
   - `AgentConnection.send(_: AgentRequest, path: String, timeout: Duration) async throws(AgentError) -> AgentReply` — connection refused or no file → `app_unavailable`.
   - `@MainActor AgentGate(access: () -> AgentAccess, clients:, toolbox:)` with `handle(_:) -> AgentReply`: checks access, then token, then runs `list` or `call`.
 
-- [ ] **Step 1: Write the failing tests** (short temp path, in-memory stores): `listAndCallRoundTrip`; `socketModeIs0600`; `unknownTokenRejected`; `revokedTokenFailsOthersWork`; `offReportsAccessOff`; `modeChangeAppliesToNextCall`; `oversizeRequestRejected` (then a normal call works); `silentClientTimesOut` without blocking another call; `twentyParallelCalls` (all correct); `staleSocketFileReplaced`; `stopRemovesFile` (then `send` gives `app_unavailable`); `garbageLineGetsError`.
+- [ ] **Step 1: Write the failing tests** (short temp path, in-memory stores, `requestTimeout` 0.3 s so the suite stays fast): `listAndCallRoundTrip`; `socketModeIs0600`; `unknownTokenRejected`; `revokedTokenFailsOthersWork`; `offReportsAccessOff`; `modeChangeAppliesToNextCall`; `oversizeRequestRejected` (then a normal call works); `silentClientTimesOut` without blocking another call; `twentyParallelCalls` (all correct); `staleSocketFileReplaced`; `liveSocketIsNotReplaced`; `stopRemovesFile` (then `send` gives `app_unavailable`); `garbageLineGetsError`.
 - [ ] **Step 2: Run** `swift test --filter SocketTests`. Expected: FAIL.
 - [ ] **Step 3: Implement** with POSIX sockets. Accept, read and write off the main actor; only `AgentGate` runs on it.
 - [ ] **Step 4: Run** `swift test`. Expected: all pass, three runs in a row.
@@ -215,8 +233,10 @@ Order for a write: validate, take the undo snapshot, save the change, then save 
 - Consumes: Tasks 1–4.
 - Produces:
   - `@Observable @MainActor AgentHost`: `access` (UserDefaults `agentAccess`, default `off`), starts and stops the listener with it, prunes the log at launch. A successful write bumps `model.revision` and evaluates badges through one new `AppModel.agentDidWrite()`; reads do not. No check-off sound for agent writes.
+  - `AppModel.removeFromViews(_ ids: Set<UUID>)`: calls handlers that the lists, the project page, Overview, the detail pane and `RootView` register while they are on screen. They run their existing `prune` at once, in the same turn; `RootView` also clears the selection and leaves the page of a removed project. Undo of `create_task` and `create_project` calls it before the delete.
+  - `.anotherCopyRunning` shows in the AI Agents tab: "Another copy of Task Tracker is running. Quit it, then turn access on again." Access goes back to off.
   - If the local store cannot open, the app still works; the AI Agents tab shows the error and access stays off.
-  - Settings becomes a `TabView`: **General** (today's content) and **AI Agents**:
+  - Settings becomes a `TabView`: **General** (today's content, 420 wide) and **AI Agents** (560 wide, the activity list scrolls):
     - Access picker (Off / Read-only / Read & modify) with one line on each, and "Restart your AI client after you change this."
     - Clients: name, last used, "New token…", "Revoke…" (confirm). "Add client…" asks for a name, then opens the setup sheet.
     - Activity: newest first — time, client, summary, **Undo** (disabled with "undone" after use; a refusal shows its reason).
@@ -225,7 +245,7 @@ Order for a write: validate, take the undo snapshot, save the change, then save 
 
 - [ ] **Step 1: Implement.**
 - [ ] **Step 2: Run** `swift test`, then build: `xcodegen generate && xcodebuild -scheme TaskTracker -derivedDataPath build/DerivedData build`. Expected: pass; BUILD SUCCEEDED, no `App/` warnings.
-- [ ] **Step 3: Check on screen:** Off → no `agent.sock`; Read-only → it exists; Off again → gone. Add and revoke a client. General still works.
+- [ ] **Step 3: Check on screen, in the test copy:** Off → no `agent.sock`; Read-only → it exists; Off again → gone. Add and revoke a client. General still works. Create a task and a project through the socket, open each in the window, then Undo it: the pane closes and nothing crashes.
 - [ ] **Step 4: Commit** `"Host agent access in the app with AI Agents settings"`.
 
 ---
@@ -233,7 +253,7 @@ Order for a write: validate, take the undo snapshot, save the change, then save 
 ### Task 6: The `tasktracker-mcp` helper
 
 **Files:**
-- Create: `Helper/Sources/main.swift`, `Helper/Sources/AppLauncher.swift`, `scripts/mcp-smoke.py`
+- Create: `Helper/Sources/main.swift`, `Helper/Sources/AppLauncher.swift`, `scripts/mcp-smoke.py`, `scripts/install.sh`
 - Modify: `project.yml`, `docs/README.md`
 
 **Interfaces:**
@@ -244,17 +264,19 @@ Order for a write: validate, take the undo snapshot, save the change, then save 
   - `tools/list`: asks the app. If that fails, it returns the read-only catalogue, so the client still has tools that explain the problem.
   - `tools/call`: forwards the call. The result is JSON text. An `AgentError` becomes a tool result with `isError: true` and its message, not a protocol error.
   - Annotations: `readOnlyHint` from `isWrite`; `destructiveHint: false` except `update_project_notes`; `openWorldHint: false`.
-  - App not running: `/usr/bin/open -g -j <app path>`, then retry every 200 ms for up to 5 s. App running but no socket: retry for 1 s, then answer access off.
+  - App not running (`NSRunningApplication` finds none with the bundle id): `/usr/bin/open -g -j <app path>`, then retry every 200 ms for up to 5 s. App running but no socket: retry for 1 s, then answer access off.
   - Messages: "AI access is off. The owner can turn it on in Task Tracker → Settings → AI Agents." · "Task Tracker did not start. Open it and try again." · "This client's token is not valid. Add the client again in Task Tracker → Settings → AI Agents." · for `EPERM`/`EACCES`: "macOS blocked access to Task Tracker. Allow it in System Settings → Privacy & Security."
 
 - [ ] **Step 1: Implement** the target, launcher and server.
 - [ ] **Step 2: Build.** Expected: BUILD SUCCEEDED. `codesign -d --entitlements - <helper>` shows no sandbox; `otool -L` of the app binary shows no MCP or NIO library.
 - [ ] **Step 3: Write and run `scripts/mcp-smoke.py`** (standard library only; helper path as argument, token from the environment): `initialize`, `tools/list`, `list_projects`, one unknown tool; checks that every stdout line is JSON. With `--write` it also creates a task named "MCP smoke test" and completes it. Expected: `OK`.
+  Run it only against the test copy.
 - [ ] **Step 4: Run the failure cases:** app closed → starts hidden, answers within 6 s; Off → the access message; bad token → the token message.
-- [ ] **Step 5: Try real clients:** add the helper to Claude Code from Terminal, and to Claude Desktop. Note any macOS prompt. If it appears, add its text and the right answer to the setup sheet and README. Ask the owner before changing their Claude configuration.
-- [ ] **Step 6: Clean up test data:** undo the smoke-test entries from the Activity list; confirm the task and its XP are gone.
-- [ ] **Step 7: Update `docs/README.md`:** install to `/Applications`, connect a client, access modes, undo.
-- [ ] **Step 8: Commit** `"Add tasktracker-mcp helper"`.
+- [ ] **Step 5: Try real clients:** add the helper to Claude Code from Terminal, and to Claude Desktop. Note any macOS prompt. If it appears, add its text and the right answer to the setup sheet and README. Use the test copy, and remove its entry from both clients afterwards. Ask the owner before changing their Claude configuration.
+- [ ] **Step 6: Check Undo end to end:** in the test copy, undo the smoke-test entries from the Activity list; the task and its XP are gone.
+- [ ] **Step 7: Write `scripts/install.sh`:** Release build into its own derived data folder, then copy to `/Applications/TaskTracker.app`. It stops with a message while Task Tracker runs, and never touches the container. Check it with a target folder argument in the scratchpad. Installing to `/Applications` needs the owner's yes.
+- [ ] **Step 8: Update `docs/README.md`:** install and open the app, connect a client, access modes, undo.
+- [ ] **Step 9: Commit** `"Add tasktracker-mcp helper and install script"`.
 
 ---
 
