@@ -19,6 +19,15 @@ import SwiftData
         #expect(!belongs(.date(Day(year: 2026, month: 12, day: 22)), .today))
     }
 
+    @Test func dropSchedulePutsTheTaskInTheView() {
+        for v in TimeView.allCases where v != .upcoming {
+            #expect(v.dropSchedule(today: today, calendar: cal).map { belongs($0, v) } == true)
+        }
+        #expect(TimeView.thisWeek.dropSchedule(today: today, calendar: cal)?.kind == .week)
+        #expect(TimeView.thisMonth.dropSchedule(today: today, calendar: cal)?.kind == .month)
+        #expect(TimeView.upcoming.dropSchedule(today: today, calendar: cal) == nil)
+    }
+
     @Test func lateExcludedEverywhere() {
         let s = Schedule.date(Day(year: 2026, month: 12, day: 20))
         for v in TimeView.allCases { #expect(!belongs(s, v)) }

@@ -218,7 +218,7 @@ Top to bottom:
 
 ### 10.2 Behavior
 
-- Projects appear in the sidebar in sort order; drag to reorder.
+- Projects appear in the sidebar in sort order; drag to reorder, or right-click → Move up / Move down. General stays first.
 - Dragging a task onto a project in the sidebar moves it there. Dragging onto Today / This Week / This Month / Someday reschedules it.
 - **Complete project**: allowed when all tasks are done, or early — then the owner chooses to complete or move the open tasks (to General or another project). Earns +50 XP. Completed projects leave the main list and appear under a collapsed "Completed projects" group at the end of the Projects section.
 - **Delete project**: allowed only for projects with no completed tasks; otherwise archive (hide). Open tasks are moved to General first.
@@ -513,3 +513,4 @@ Rules:
 | 2026-12-21: The Overview habits card is titled "Habits · last 12 periods", because its cells are days for daily habits and months for monthly habits | Builder, Phase 3 build |
 | 2026-12-21: In the History chart, a freeze day with no completions shows a short bar in the freeze colour; a missed day with none shows no bar | Builder, Phase 3 build |
 | 2026-12-21: With Gamification off, the weekly summary card is hidden when last week had no completed tasks and no rescued ones | Builder, Phase 3 build |
+| 2026-12-21: Projects also reorder with Move up / Move down in their context menu, for keyboard and VoiceOver use; General stays first | Builder, Phase 3 plan |

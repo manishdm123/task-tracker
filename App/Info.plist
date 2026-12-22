@@ -24,5 +24,18 @@
 	<string>15.0</string>
 	<key>TrackerCloudKitContainer</key>
 	<string>$(TRACKER_CLOUDKIT_CONTAINER)</string>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Task Tracker tasks</string>
+			<key>UTTypeIdentifier</key>
+			<string>com.personal.tasktracker.task-ids</string>
+		</dict>
+	</array>
 </dict>
 </plist>

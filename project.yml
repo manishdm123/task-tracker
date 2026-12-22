@@ -28,6 +28,11 @@ targets:
         CFBundleVersion: "1"
         LSMinimumSystemVersion: "15.0"
         TrackerCloudKitContainer: $(TRACKER_CLOUDKIT_CONTAINER)
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.personal.tasktracker.task-ids
+            UTTypeDescription: Task Tracker tasks
+            UTTypeConformsTo:
+              - public.data
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.personal.tasktracker

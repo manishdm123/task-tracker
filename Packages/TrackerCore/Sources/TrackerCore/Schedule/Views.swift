@@ -2,6 +2,17 @@ import Foundation
 
 public enum TimeView: String, CaseIterable, Sendable {
     case today, thisWeek, thisMonth, upcoming, someday
+
+    /// The schedule a task gets when it is dropped on this view; nil when it takes no drops.
+    public func dropSchedule(today: Day, calendar: Calendar) -> Schedule? {
+        switch self {
+        case .today: .date(today)
+        case .thisWeek: .week(containing: today, calendar: calendar)
+        case .thisMonth: .month(containing: today, calendar: calendar)
+        case .upcoming: nil
+        case .someday: .someday
+        }
+    }
 }
 
 public func belongs(_ s: Schedule, to view: TimeView, today: Day, calendar: Calendar) -> Bool {

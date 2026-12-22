@@ -64,8 +64,24 @@ struct TaskRow: View {
             RoundedRectangle(cornerRadius: Theme.rowRadius)
                 .strokeBorder(isSelected ? Theme.accent.opacity(0.4) : Theme.line))
         .contentShape(Rectangle())
+        .overlay { if !task.isCompleted { dragSource } }
         .completeAllConfirmation(for: task, pending: $pendingOpenChildren)
         .taskContextActions(for: task, selected: selected, onDeleted: onDeleted)
+    }
+
+    /// A clear layer over the row, right of the checkbox. The row itself cannot be
+    /// draggable only while open: that would rebuild it on completion and stop the
+    /// check-off effect. Clicks go through to the row's own gestures.
+    private var dragSource: some View {
+        let id = task.id
+        let selected = selected
+        return Color.clear
+            .contentShape(Rectangle())
+            .draggable(TaskDrag(ids: selected?.tasks().map(\.id) ?? [id])) {
+                TaskDragPreview(title: selected.map { "\($0.count) tasks" } ?? task.title)
+            }
+            .padding(.leading, 38)
+            .accessibilityHidden(true)
     }
 
     private func chip(_ symbol: String, _ text: String) -> some View {

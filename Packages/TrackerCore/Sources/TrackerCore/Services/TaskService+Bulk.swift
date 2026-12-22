@@ -7,6 +7,14 @@ public struct BulkCompletion: Sendable {
     public let xp: Int
 }
 
+/// `ids` with `id` moved one place up (`step` -1) or down (+1); nil when it cannot move.
+public func steppedOrder(_ ids: [UUID], moving id: UUID, by step: Int) -> [UUID]? {
+    guard let index = ids.firstIndex(of: id), ids.indices.contains(index + step) else { return nil }
+    var result = ids
+    result.swapAt(index, index + step)
+    return result
+}
+
 // MARK: Bulk actions
 
 /// Each action is one commit: it all succeeds or it all rolls back.

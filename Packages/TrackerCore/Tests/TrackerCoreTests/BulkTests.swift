@@ -239,6 +239,15 @@ struct BulkTests {
         #expect(!ctx.hasChanges)
     }
 
+    @Test func steppedOrderStopsAtTheEnds() {
+        let (a, b, c) = (UUID(), UUID(), UUID())
+        #expect(steppedOrder([a, b, c], moving: b, by: -1) == [b, a, c])
+        #expect(steppedOrder([a, b, c], moving: b, by: 1) == [a, c, b])
+        #expect(steppedOrder([a, b, c], moving: a, by: -1) == nil)
+        #expect(steppedOrder([a, b, c], moving: c, by: 1) == nil)
+        #expect(steppedOrder([a, b], moving: c, by: 1) == nil)
+    }
+
     @Test func emptyInputChangesNothing() throws {
         let (svc, ctx, general) = try makeService()
         try svc.bulkReschedule([], to: .someday)

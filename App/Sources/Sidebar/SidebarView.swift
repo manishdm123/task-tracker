@@ -53,30 +53,32 @@ struct SidebarView: View {
                 }
                 .tag(SidebarSelection.overview)
                 ForEach(TimeView.allCases, id: \.self) { view in
-                    HStack(spacing: 8) {
-                        Image(systemName: Self.symbols[view] ?? "circle")
-                            .foregroundStyle(Theme.color(for: view))
-                            .frame(width: 20)
-                        Text(Self.title(view)).foregroundStyle(Theme.text)
-                        Spacer()
-                        if let n = counts[view], n > 0 {
-                            Text("\(n)").font(.callout).foregroundStyle(Theme.muted)
-                        }
+                    if view == .upcoming {
+                        timeRow(view)
+                    } else {
+                        timeRow(view).taskDropTarget { model.drop($0, on: view) }
                     }
-                    .tag(SidebarSelection.time(view))
                 }
             }
             Section("Projects") {
-                ForEach(projects) { p in
-                    ProjectSidebarRow(info: p)
-                        .tag(SidebarSelection.project(p.id))
+                // General is outside the reorderable rows, so nothing can go above it.
+                ForEach(projects.filter(\.isDefault)) { projectRow($0) }
+                ForEach(movableProjects) { p in
+                    projectRow(p)
                         .contextMenu {
-                            if !p.isDefault {
-                                Button("Complete project…") { completing = model.completingProject(id: p.id) }
-                                Button("Rename…") { renaming = p }
-                                Button("Delete", role: .destructive) { deleting = p }
-                            }
+                            Button("Complete project…") { completing = model.completingProject(id: p.id) }
+                            Button("Rename…") { renaming = p }
+                            Divider()
+                            moveButton("Move up", p, by: -1)
+                            moveButton("Move down", p, by: 1)
+                            Divider()
+                            Button("Delete", role: .destructive) { deleting = p }
                         }
+                }
+                .onMove { from, to in
+                    var ids = movableProjects.map(\.id)
+                    ids.move(fromOffsets: from, toOffset: to)
+                    reorder(ids)
                 }
                 if !completedProjects.isEmpty {
                     DisclosureGroup(isExpanded: $completedExpanded) {
@@ -171,6 +173,40 @@ struct SidebarView: View {
         } message: { _ in
             Text("Open tasks move to General. Projects with completed tasks are archived.")
         }
+    }
+
+    private func timeRow(_ view: TimeView) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: Self.symbols[view] ?? "circle")
+                .foregroundStyle(Theme.color(for: view))
+                .frame(width: 20)
+            Text(Self.title(view)).foregroundStyle(Theme.text)
+            Spacer()
+            if let n = counts[view], n > 0 {
+                Text("\(n)").font(.callout).foregroundStyle(Theme.muted)
+            }
+        }
+        .tag(SidebarSelection.time(view))
+    }
+
+    private func projectRow(_ p: ProjectInfo) -> some View {
+        ProjectSidebarRow(info: p)
+            .taskDropTarget { model.drop($0, onProject: p.id) }
+            .tag(SidebarSelection.project(p.id))
+    }
+
+    private var movableProjects: [ProjectInfo] { projects.filter { !$0.isDefault } }
+
+    private func moveButton(_ title: String, _ p: ProjectInfo, by step: Int) -> some View {
+        let ids = steppedOrder(movableProjects.map(\.id), moving: p.id, by: step)
+        return Button(title) { if let ids { reorder(ids) } }
+            .disabled(ids == nil)
+    }
+
+    private func reorder(_ ids: [UUID]) {
+        // Shown at once, so a dragged row does not jump back until the reload.
+        projects = projects.filter(\.isDefault) + ids.compactMap { id in projects.first { $0.id == id } }
+        model.perform { try model.service.reorderProjects(ids) }
     }
 
     private func delete(_ info: ProjectInfo) {
