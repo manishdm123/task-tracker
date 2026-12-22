@@ -51,6 +51,8 @@ struct OverviewColumnWidth: NSViewRepresentable {
             let width = bounds.width
             var target = width
             if isOverview {
+                // Already widened: keep the earlier width.
+                if let widened, abs(width - widened.to) < 2 { return }
                 let room = split.arrangedSubviews[column + 1].frame.width - Self.minDetailWidth
                 target = max(width, min(Self.overviewWidth, width + room))
                 widened = target > width ? (to: target, from: width) : nil

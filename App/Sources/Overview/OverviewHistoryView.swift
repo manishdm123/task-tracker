@@ -122,22 +122,25 @@ struct OverviewHistoryView: View {
                 kpi("XP earned", "\(now.xp)", nil, now.xp - before.xp, l)
                 kpi("Daily goal", "\(now.goalDaysMet) of \(counted(now.goalDaysElapsed, "day"))",
                     now.freezesUsed > 0 ? counted(now.freezesUsed, "freeze") : nil,
-                    now.goalDaysMet - before.goalDaysMet, l)
+                    now.goalDaysMet - before.goalDaysMet, l, hasData: now.goalDaysElapsed > 0)
             }
             kpi("Rescued", "\(now.rescued)", nil, now.rescued - before.rescued, l)
         }
     }
 
+    /// Without data (no finished days) the card shows a dash and no comparison.
     private func kpi(_ title: String, _ value: String, _ detail: String?,
-                     _ change: Int, _ l: Loaded) -> some View {
+                     _ change: Int, _ l: Loaded, hasData: Bool = true) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.caption).foregroundStyle(Theme.muted)
-            (Text(value).font(.title2.bold()).foregroundStyle(Theme.text)
+            (Text(hasData ? value : "–").font(.title2.bold()).foregroundStyle(Theme.text)
                 + Text(detail.map { " · \($0)" } ?? "").font(.caption).foregroundStyle(Theme.muted))
                 .fixedSize(horizontal: false, vertical: true)
-            Text(changeText(change, l))
+                // VoiceOver then reads only the title and "no finished days yet".
+                .accessibilityHidden(!hasData)
+            Text(hasData ? changeText(change, l) : "no finished days yet")
                 .font(.caption)
-                .foregroundStyle(change > 0 ? Theme.success : Theme.muted)
+                .foregroundStyle(hasData && change > 0 ? Theme.success : Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)

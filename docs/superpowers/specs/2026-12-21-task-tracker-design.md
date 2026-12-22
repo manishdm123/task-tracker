@@ -205,6 +205,10 @@ Top to bottom:
 - ⌘-click and ⇧-click select several tasks in any list. ⌘A selects all in the list.
 - A dark floating bar appears at the bottom: "3 selected" · Today · This week · Date… · Move (to project) · Someday · Complete · Delete.
 - Bulk Complete plays one combined effect and shows the total XP ("+30 XP").
+- The bar shows only icons, with tooltips, when the labels do not fit. This includes the default column width.
+- A confirmation (or the Date… picker) acts on the tasks that were selected when it opened.
+- After a list reload, a single selection stays. A multi-selection drops the tasks that left the list.
+- Overview cards take single clicks only; multi-select works in the task lists.
 
 ## 10. Projects
 
@@ -307,7 +311,7 @@ From the first app open in a new week (even when that is not Monday), a card at 
 - Settings has a **Gamification** switch (default on). When off, the app hides the player card, XP, levels, streaks, badges, toasts and the level-up overlay. Progress keeps counting and is stored, so nothing is lost.
 - When the switch turns on again, the last celebrated level is set to the current level and pending badge toasts are cleared, so nothing earned while off bursts at once.
 - The switch is stored per Mac in `UserDefaults` (`gamificationEnabled`).
-- When off, the Overview, weekly summary and bulk actions also hide: goal dots, the XP and Daily goal KPI cards, the met / missed / freeze colours and legend (bars use the accent colour), the rescue hint, XP and streak lines in the weekly summary, and the combined "+N XP" float.
+- When off, the Overview, weekly summary and bulk actions also hide: goal dots, the XP and Daily goal KPI cards, the met / missed / freeze colours and legend (bars use the accent colour), the rescue hint, XP, "rings filled" and streak lines in the weekly summary, and the combined "+N XP" float.
 
 ## 13. Satisfying check-off
 
@@ -516,3 +520,4 @@ Rules:
 | 2026-12-21: Projects also reorder with Move up / Move down in their context menu, for keyboard and VoiceOver use; General stays first | Builder, Phase 3 plan |
 | 2026-12-21: The app forces the light appearance (`NSRequiresAquaSystemAppearance`) until the dark palette exists; in Dark mode, system-styled text was white on the light palette | Builder, Phase 3 build |
 | 2026-12-21: Opening Overview widens the content column to 700 points when the detail pane keeps at least 240, so three cards fit in a row; the earlier width returns on the other pages, but a width the user dragged in Overview stays | Builder, Phase 3 build |
+| 2026-12-21: A confirmation or the Date… picker acts on the tasks selected when it opened, not on a selection that changed meanwhile; a delete has no undo | Builder, Phase 3 build |

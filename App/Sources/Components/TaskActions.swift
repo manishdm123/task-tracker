@@ -1,17 +1,36 @@
 import SwiftUI
 import TrackerCore
 
+/// The tasks that a dialog or popover acts on, fixed when it opens, so a later change of the
+/// selection cannot add to them. They stay after it closes, so its text does not change then.
+struct TaskRequest {
+    private(set) var ids: [UUID] = []
+    /// The title of the first task, copied so that a deleted task is never read for it.
+    private(set) var firstTitle = ""
+    /// Open subtasks outside `ids`, for the Complete dialog.
+    private(set) var openSubtasks = 0
+    var isPresented = false
+
+    mutating func open(for tasks: [TaskItem], openSubtasks: Int = 0) {
+        guard let first = tasks.first else { return }
+        ids = tasks.map(\.id)
+        firstTitle = first.title
+        self.openSubtasks = openSubtasks
+        isPresented = true
+    }
+}
+
 /// Asks once before completing tasks that still have open subtasks (spec 9.3).
 struct CompleteAllConfirmation: ViewModifier {
-    /// Open subtask count while the dialog is showing; nil otherwise.
-    @Binding var pending: Int?
+    /// Open subtask count.
+    let count: Int
+    @Binding var isPresented: Bool
     let onConfirm: () -> Void
 
     func body(content: Content) -> some View {
-        let count = pending ?? 0
         content.confirmationDialog(
             "Complete \(count) open \(count == 1 ? "subtask" : "subtasks") too?",
-            isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+            isPresented: $isPresented,
             titleVisibility: .visible
         ) {
             Button("Complete all", action: onConfirm)
@@ -23,10 +42,14 @@ struct CompleteAllConfirmation: ViewModifier {
 private struct CompleteAllForTask: ViewModifier {
     @Environment(AppModel.self) private var model
     let task: TaskItem
+    /// Open subtask count while the dialog is showing; nil otherwise.
     @Binding var pending: Int?
 
     func body(content: Content) -> some View {
-        content.modifier(CompleteAllConfirmation(pending: $pending) {
+        content.modifier(CompleteAllConfirmation(
+            count: pending ?? 0,
+            isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } })
+        ) {
             model.complete(task, includeOpenChildren: true)
         })
     }
@@ -35,16 +58,18 @@ private struct CompleteAllForTask: ViewModifier {
 /// Asks once, then deletes the tasks with their open subtasks.
 struct DeleteConfirmation: ViewModifier {
     @Environment(AppModel.self) private var model
-    let title: String
-    @Binding var isPresented: Bool
-    let tasks: () -> [TaskItem]
+    @Binding var request: TaskRequest
     /// Called before the delete with the ids of the tasks and all their descendants.
     let onDeleted: (Set<UUID>) -> Void
 
+    private var title: String {
+        request.ids.count == 1 ? "Delete “\(request.firstTitle)”?" : "Delete \(request.ids.count) tasks?"
+    }
+
     func body(content: Content) -> some View {
-        content.confirmationDialog(title, isPresented: $isPresented, titleVisibility: .visible) {
+        content.confirmationDialog(title, isPresented: $request.isPresented, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
-                let doomed = tasks()
+                let doomed = model.tasks(request.ids)
                 onDeleted(doomed.reduce(into: Set(doomed.map(\.id))) {
                     $0.formUnion(model.service.descendantIDs(of: $1))
                 })
@@ -62,8 +87,6 @@ struct SelectedTasks {
     let count: Int
     /// The live tasks, in on-screen order; looked up only for actions.
     let tasks: () -> [TaskItem]
-
-    var deleteTitle: String { "Delete \(count) tasks?" }
 }
 
 /// The projects as menu items, shared by the context menu and the selection bar.
@@ -87,7 +110,7 @@ struct TaskContextActions: ViewModifier {
     /// Called before the delete with the ids of the task and its descendants.
     let onDeleted: (Set<UUID>) -> Void
     @State private var renaming = false
-    @State private var confirmingDelete = false
+    @State private var deletion = TaskRequest()
 
     func body(content: Content) -> some View {
         content
@@ -107,13 +130,11 @@ struct TaskContextActions: ViewModifier {
                         Button("Rename…") { renaming = true }
                     }
                     Divider()
-                    Button("Delete…", role: .destructive) { confirmingDelete = true }
+                    Button("Delete…", role: .destructive) { deletion.open(for: targets()) }
                 }
             }
             .sheet(isPresented: $renaming) { RenameTaskSheet(task: task) }
-            .modifier(DeleteConfirmation(title: selected?.deleteTitle ?? "Delete “\(task.title)”?",
-                                         isPresented: $confirmingDelete, tasks: targets,
-                                         onDeleted: onDeleted))
+            .modifier(DeleteConfirmation(request: $deletion, onDeleted: onDeleted))
     }
 
     private func targets() -> [TaskItem] { selected?.tasks() ?? [task] }

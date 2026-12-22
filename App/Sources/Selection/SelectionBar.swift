@@ -71,9 +71,9 @@ struct SelectionBar: View {
     let selected: SelectedTasks
     /// Called before a delete with the ids of the tasks and all their descendants.
     let onDeleted: (Set<UUID>) -> Void
-    @State private var pickingDate = false
-    @State private var confirmingDelete = false
-    @State private var pendingOpenChildren: Int?
+    @State private var dating = TaskRequest()
+    @State private var completion = TaskRequest()
+    @State private var deletion = TaskRequest()
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -82,11 +82,11 @@ struct SelectionBar: View {
         }
         .padding(.horizontal, 8)
         .padding(.bottom, 18)
-        .modifier(CompleteAllConfirmation(pending: $pendingOpenChildren) {
-            model.completeAll(selected.tasks(), includeOpenChildren: true)
+        .modifier(CompleteAllConfirmation(count: completion.openSubtasks,
+                                          isPresented: $completion.isPresented) {
+            model.completeAll(model.tasks(completion.ids), includeOpenChildren: true)
         })
-        .modifier(DeleteConfirmation(title: selected.deleteTitle, isPresented: $confirmingDelete,
-                                     tasks: selected.tasks, onDeleted: onDeleted))
+        .modifier(DeleteConfirmation(request: $deletion, onDeleted: onDeleted))
     }
 
     private func bar(labels: Bool) -> some View {
@@ -98,18 +98,18 @@ struct SelectionBar: View {
                 .padding(.leading, 6)
                 .padding(.trailing, labels ? 8 : 3)
             action("Today", "sun.max.fill", Theme.color(for: .today), labels) {
-                reschedule(.date(model.today))
+                reschedule(selected.tasks(), to: .date(model.today))
             }
             action("This week", "calendar", Theme.color(for: .thisWeek), labels) {
-                reschedule(.week(containing: model.today, calendar: model.calendar))
+                reschedule(selected.tasks(), to: .week(containing: model.today, calendar: model.calendar))
             }
             action("Date…", "calendar.badge.clock", Theme.color(for: .thisMonth), labels) {
-                pickingDate = true
+                dating.open(for: selected.tasks())
             }
-            .popover(isPresented: $pickingDate, arrowEdge: .top) {
+            .popover(isPresented: $dating.isPresented, arrowEdge: .top) {
                 WhenPicker(current: .none) { schedule in
-                    pickingDate = false
-                    reschedule(schedule)
+                    dating.isPresented = false
+                    reschedule(model.tasks(dating.ids), to: schedule)
                 }
             }
             Menu {
@@ -125,9 +125,11 @@ struct SelectionBar: View {
             .fixedSize()
             .help("Move to project")
             .accessibilityLabel("Move to project")
-            action("Someday", "archivebox", Theme.color(for: .someday), labels) { reschedule(.someday) }
+            action("Someday", "archivebox", Theme.color(for: .someday), labels) {
+                reschedule(selected.tasks(), to: .someday)
+            }
             action("Complete", "checkmark", .white, labels, perform: complete)
-            action("Delete", "trash", .white, labels) { confirmingDelete = true }
+            action("Delete", "trash", .white, labels) { deletion.open(for: selected.tasks()) }
         }
         .font(.system(size: 12.5))
         .foregroundStyle(.white)
@@ -149,15 +151,19 @@ struct SelectionBar: View {
         .accessibilityLabel(title)
     }
 
-    private func reschedule(_ schedule: Schedule) {
-        model.perform { try model.service.bulkReschedule(selected.tasks(), to: schedule) }
+    private func reschedule(_ tasks: [TaskItem], to schedule: Schedule) {
+        model.perform { try model.service.bulkReschedule(tasks, to: schedule) }
     }
 
     /// Completes the selection, or asks first when open subtasks are not selected.
     private func complete() {
         let tasks = selected.tasks()
         let open = model.service.openDescendantsOutside(tasks)
-        if open > 0 { pendingOpenChildren = open } else { model.completeAll(tasks, includeOpenChildren: false) }
+        if open > 0 {
+            completion.open(for: tasks, openSubtasks: open)
+        } else {
+            model.completeAll(tasks, includeOpenChildren: false)
+        }
     }
 }
 

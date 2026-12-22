@@ -40,14 +40,22 @@ struct ListKeyTarget: NSViewRepresentable {
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
         override var canBecomeKeyView: Bool { false }
 
-        override func selectAll(_ sender: Any?) { target?.onSelectAll() }
+        /// False while a dialog or popover is open, so the list behind it does not change.
+        private var ownsKeyboard: Bool {
+            guard let window else { return false }
+            return window.isKeyWindow && window.attachedSheet == nil && window.firstResponder === self
+        }
+
+        override func selectAll(_ sender: Any?) {
+            if ownsKeyboard { target?.onSelectAll() }
+        }
 
         func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
-            item.action != #selector(selectAll(_:)) || target?.canSelectAll() == true
+            item.action != #selector(selectAll(_:)) || (ownsKeyboard && target?.canSelectAll() == true)
         }
 
         override func keyDown(with event: NSEvent) {
-            if event.charactersIgnoringModifiers == "\u{1b}", target?.onEscape() == true { return }
+            if event.charactersIgnoringModifiers == "\u{1b}", ownsKeyboard, target?.onEscape() == true { return }
             super.keyDown(with: event)
         }
     }
