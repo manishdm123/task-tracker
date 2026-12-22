@@ -65,14 +65,15 @@ public enum UpcomingGroup: Hashable, Sendable, Comparable {
 }
 
 /// The timeline group of a schedule, or nil when it is not in Upcoming. Dates and weeks in the
-/// 4 weeks after the current one group by week; everything else groups by month.
+/// current week (a date past the month end) or the 4 weeks after it group by week; everything
+/// else groups by month.
 public func upcomingGroup(for s: Schedule, today: Day, calendar: Calendar) -> UpcomingGroup? {
     guard belongs(s, to: .upcoming, today: today, calendar: calendar),
           let first = s.firstDay(calendar: calendar) else { return nil }
     if s.kind != .month {
         let current = calendar.startOfWeek(today)
         let week = calendar.startOfWeek(first)
-        if week > current && week <= current.adding(days: 28, calendar: calendar) { return .week(week) }
+        if week >= current && week <= current.adding(days: 28, calendar: calendar) { return .week(week) }
     }
     return .month(calendar.startOfMonth(first))
 }

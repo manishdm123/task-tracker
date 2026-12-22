@@ -160,7 +160,7 @@ All dates use the Mac's local time zone. Weeks start on Monday. Archived and com
 | Today | schedule = `date` today |
 | This Week | `date` in this week, or `week` = this week |
 | This Month | `date` in this month, or a `week` window that overlaps this month (a week spanning two months shows in both), or `month` = this month |
-| Upcoming | `date` / `week` / `month` starting after the current month. Shown as a timeline grouped by week for the next 4 weeks, then by month. |
+| Upcoming | `date` / `week` / `month` starting after the current month. Shown as a timeline grouped by week for the rest of this week and the next 4 weeks, then by month. |
 | Someday | schedule = `someday` (all projects), which includes tasks with no date |
 | Project | all tasks of that project, in sections (9.7) |
 
@@ -509,3 +509,4 @@ Rules:
 | 2026-12-21: Bulk Move skips tasks already in the target project, and moves a selected parent with its subtasks still nested | Builder, Phase 3 plan |
 | 2026-12-21: Multi-select covers open tasks only; completed rows keep single selection | Builder, Phase 3 plan |
 | 2026-12-21: Rescued KPI counts tasks completed for +15 XP (late when completed, or rescued earlier) | Builder, Phase 3 plan |
+| 2026-12-21: The Upcoming week groups also cover the current week: a next-month date in a week that spans the month end stays in that week, so the timeline is in date order | Builder, Phase 3 build |

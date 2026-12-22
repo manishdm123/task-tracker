@@ -83,4 +83,23 @@ import SwiftData
                                       .month(Day(year: 2027, month: 2, day: 1))])
         #expect(timeline.map { $0.1.map(\.title) } == [["jan 5", "jan 6"], ["january"], ["february"]])
     }
+
+    @Test @MainActor func currentWeekAcrossMonthEndComesFirst() throws {
+        let tuesday = Day(year: 2026, month: 12, day: 29)
+        let jan1 = Day(year: 2027, month: 1, day: 1), jan5 = Day(year: 2027, month: 1, day: 5)
+        let dec28 = Day(year: 2026, month: 12, day: 28)
+        #expect(upcomingGroup(for: .date(jan1), today: tuesday, calendar: cal) == .week(dec28))
+
+        let context = ModelContext(try TrackerStore.makeContainer(inMemory: true, cloudKitContainerID: nil))
+        let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 29, hour: 10))!
+        let svc = TaskService(context: context, clock: FixedClock(now: now), calendar: cal)
+        let general = try svc.ensureDefaultProject()
+        for (title, day) in [("jan 5", jan5), ("jan 1", jan1)] {
+            _ = try svc.createTask(title: title, schedule: .date(day), project: general, parent: nil, firstNote: nil)
+        }
+
+        let timeline = try svc.upcomingTimeline()
+        #expect(timeline.map(\.0) == [.week(dec28), .week(Day(year: 2027, month: 1, day: 4))])
+        #expect(timeline.map { $0.1.map(\.title) } == [["jan 1"], ["jan 5"]])
+    }
 }
