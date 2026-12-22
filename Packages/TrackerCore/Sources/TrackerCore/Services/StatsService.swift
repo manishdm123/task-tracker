@@ -122,7 +122,8 @@ public final class StatsService {
 
     private func history(from: Day, to: Day) throws -> History {
         var h = History()
-        for t in try context.fetch(FetchDescriptor<TaskItem>()) {
+        let allTasks = try context.fetch(FetchDescriptor<TaskItem>())
+        for t in allTasks {
             let completed = game.completionDay(t)
             if let key = completed?.key {
                 h.done[key, default: 0] += 1
@@ -142,8 +143,10 @@ public final class StatsService {
             h.habitResults.append(habits.results(habit, lastPeriods: Int.max))
             h.xp.merge(habits.xpByDay(habit), uniquingKeysWith: +)
         }
-        h.counts = try game.completionCounts()
-        for entry in try game.dayStatuses(from: from, to: to) { h.status[entry.day.key] = entry.status }
+        h.counts = try game.completionCounts(tasks: allTasks)
+        for entry in try game.dayStatuses(from: from, to: to, counts: h.counts) {
+            h.status[entry.day.key] = entry.status
+        }
         return h
     }
 

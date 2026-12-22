@@ -75,8 +75,13 @@ public final class GameService {
 
     /// Day key to tasks completed plus habits checked in that day.
     public func completionCounts() throws -> [Int: Int] {
+        try completionCounts(tasks: try context.fetch(FetchDescriptor<TaskItem>()))
+    }
+
+    /// `completionCounts` for tasks the caller already fetched (all of them).
+    func completionCounts(tasks: [TaskItem]) throws -> [Int: Int] {
         var counts: [Int: Int] = [:]
-        for t in try context.fetch(FetchDescriptor<TaskItem>()) {
+        for t in tasks {
             if let d = completionDay(t) { counts[d.key, default: 0] += 1 }
         }
         // One habit counts once per day, whatever its check-in count.
@@ -90,21 +95,25 @@ public final class GameService {
     }
 
     /// First active day and the met rule, from the stored data.
-    private func goalHistory() throws -> (first: Day?, met: (Day) -> Bool) {
-        let counts = try completionCounts()
+    private func goalHistory(counts: [Int: Int]) throws -> (first: Day?, met: (Day) -> Bool) {
         let changes = try goalChanges()
         let first = counts.filter { $0.value > 0 }.keys.min().flatMap { Day(key: $0) }
         return (first, { d in counts[d.key, default: 0] >= goal(on: d, changes: changes) })
     }
 
     public func streak() throws -> StreakResult {
-        let history = try goalHistory()
+        let history = try goalHistory(counts: try completionCounts())
         return TrackerCore.streak(
             today: today, firstActiveDay: history.first, met: history.met, calendar: calendar)
     }
 
     public func dayStatuses(from: Day, to: Day) throws -> [(day: Day, status: DayStatus)] {
-        let history = try goalHistory()
+        try dayStatuses(from: from, to: to, counts: try completionCounts())
+    }
+
+    /// `dayStatuses` from completion counts the caller already built.
+    func dayStatuses(from: Day, to: Day, counts: [Int: Int]) throws -> [(day: Day, status: DayStatus)] {
+        let history = try goalHistory(counts: counts)
         return TrackerCore.dayStatuses(
             from: from, to: to, today: today, firstActiveDay: history.first, met: history.met,
             calendar: calendar)
