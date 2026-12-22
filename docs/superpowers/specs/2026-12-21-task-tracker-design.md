@@ -348,7 +348,7 @@ Reference: `docs/design/mockups/v3-projects-overview.html` (and `v2-new-task-pan
   - Accent purple `#7c5cff`, accent soft `#f1ecff`, XP gradient `#7c5cff → #c86bff`.
   - Late / warm `#f2994a`, success `#2fbf71`.
   - List colours: Today `#f2b01e`, This Week `#ef5da8`, This Month `#3b8cff`, Upcoming `#a06cd5`, Someday `#b8a27a`, Overview `#7c5cff`.
-- Dark mode: supported. Builder derives the dark palette (same hues; dark warm greys).
+- Dark mode: supported. Builder derives the dark palette (same hues; dark warm greys). Until that palette exists, the whole app uses the light appearance, also when macOS is in Dark mode.
 - Corner radius: cards 12 pt, task rows 10 pt, checkboxes 5 pt (rounded square).
 - Typography: SF Pro. List titles 28 pt bold; task rows 13 pt.
 - Spacing: generous; main content padding about 48 pt.
@@ -514,3 +514,5 @@ Rules:
 | 2026-12-21: In the History chart, a freeze day with no completions shows a short bar in the freeze colour; a missed day with none shows no bar | Builder, Phase 3 build |
 | 2026-12-21: With Gamification off, the weekly summary card is hidden when last week had no completed tasks and no rescued ones | Builder, Phase 3 build |
 | 2026-12-21: Projects also reorder with Move up / Move down in their context menu, for keyboard and VoiceOver use; General stays first | Builder, Phase 3 plan |
+| 2026-12-21: The app forces the light appearance (`NSRequiresAquaSystemAppearance`) until the dark palette exists; in Dark mode, system-styled text was white on the light palette | Builder, Phase 3 build |
+| 2026-12-21: Opening Overview widens the content column to 700 points when the detail pane keeps at least 240, so three cards fit in a row; the earlier width returns on the other pages, but a width the user dragged in Overview stays | Builder, Phase 3 build |

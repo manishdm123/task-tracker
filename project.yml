@@ -27,6 +27,8 @@ targets:
         CFBundleShortVersionString: "0.1.0"
         CFBundleVersion: "1"
         LSMinimumSystemVersion: "15.0"
+        # Light appearance in every window until the dark palette exists (spec 15).
+        NSRequiresAquaSystemAppearance: true
         TrackerCloudKitContainer: $(TRACKER_CLOUDKIT_CONTAINER)
         UTExportedTypeDeclarations:
           - UTTypeIdentifier: com.personal.tasktracker.task-ids

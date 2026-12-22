@@ -22,6 +22,8 @@
 	<string>1</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>15.0</string>
+	<key>NSRequiresAquaSystemAppearance</key>
+	<true/>
 	<key>TrackerCloudKitContainer</key>
 	<string>$(TRACKER_CLOUDKIT_CONTAINER)</string>
 	<key>UTExportedTypeDeclarations</key>
