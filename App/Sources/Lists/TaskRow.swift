@@ -80,6 +80,7 @@ struct TaskRow: View {
             .draggable(TaskDrag(ids: selected?.tasks().map(\.id) ?? [id])) {
                 TaskDragPreview(title: selected.map { "\($0.count) tasks" } ?? task.title)
             }
+            .onDragOutsideSidebar { if model.dropTarget != nil { model.dropTarget = nil } }
             .padding(.leading, 38)
             .accessibilityHidden(true)
     }

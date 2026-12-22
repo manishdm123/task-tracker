@@ -63,20 +63,34 @@ struct TaskDragPreview: View {
 
 extension View {
     /// Makes a sidebar row accept dragged tasks, with a highlight while they are over it.
-    func taskDropTarget(_ onDrop: @escaping ([TaskDrag]) -> Bool) -> some View {
-        modifier(TaskDropTarget(onDrop: onDrop))
+    func taskDropTarget(_ row: SidebarSelection, onDrop: @escaping ([TaskDrag]) -> Bool) -> some View {
+        modifier(TaskDropTarget(row: row, onDrop: onDrop))
+    }
+
+    /// Runs when a drag that started on this view ends, dropped or not, and while its
+    /// pointer is right of this view's leading edge, so not over the sidebar.
+    /// Before macOS 26 SwiftUI does not report this, and nothing runs.
+    @ViewBuilder func onDragOutsideSidebar(_ action: @escaping () -> Void) -> some View {
+        if #available(macOS 26.0, *) {
+            onDragSessionUpdated { session in
+                if case .ended = session.phase { action() } else if session.location.x > 0 { action() }
+            }
+        } else {
+            self
+        }
     }
 }
 
 private struct TaskDropTarget: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let row: SidebarSelection
     let onDrop: ([TaskDrag]) -> Bool
-    @State private var targeted = false
 
     func body(content: Content) -> some View {
         content
             .background {
                 // Opaque, so it also shows on top of the fill of the selected row.
-                if targeted {
+                if model.dropTarget == row {
                     RoundedRectangle(cornerRadius: 6)
                         .fill(Theme.accentSoft)
                         .strokeBorder(Theme.accent, lineWidth: 2)
@@ -86,9 +100,16 @@ private struct TaskDropTarget: ViewModifier {
             }
             .contentShape(Rectangle())
             .dropDestination(for: TaskDrag.self) { drags, _ in
-                onDrop(drags)
+                model.dropTarget = nil
+                return onDrop(drags)
             } isTargeted: {
-                targeted = $0
+                // One shared value: `false` does not always arrive when the drag moves on,
+                // so the next target must replace this one.
+                if $0 {
+                    model.dropTarget = row
+                } else if model.dropTarget == row {
+                    model.dropTarget = nil
+                }
             }
     }
 }

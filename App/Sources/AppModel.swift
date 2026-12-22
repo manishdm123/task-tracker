@@ -39,6 +39,8 @@ final class AppModel {
     var lastError: String?
     /// Presents the New Task panel (+ button and ⌘N).
     var showNewTask = false
+    /// The one sidebar row highlighted under a task drag.
+    var dropTarget: SidebarSelection?
     /// Presents the Badges sheet.
     var showBadges = false
     /// Tasks completed in the last ~1 s. Lists keep these rows in place (shown as completed)
@@ -307,6 +309,7 @@ final class AppModel {
     /// Completes several tasks as one action: one sound and one float with the total XP.
     func completeAll(_ tasks: [TaskItem], includeOpenChildren: Bool) {
         let open = tasks.filter { !$0.isCompleted }
+        guard !open.isEmpty else { return }
         var held = Set(open.map(\.id))
         if includeOpenChildren {
             for task in open { held.formUnion(service.openDescendantIDs(of: task)) }

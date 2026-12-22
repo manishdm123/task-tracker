@@ -56,7 +56,7 @@ struct SidebarView: View {
                     if view == .upcoming {
                         timeRow(view)
                     } else {
-                        timeRow(view).taskDropTarget { model.drop($0, on: view) }
+                        timeRow(view).taskDropTarget(.time(view)) { model.drop($0, on: view) }
                     }
                 }
             }
@@ -191,7 +191,7 @@ struct SidebarView: View {
 
     private func projectRow(_ p: ProjectInfo) -> some View {
         ProjectSidebarRow(info: p)
-            .taskDropTarget { model.drop($0, onProject: p.id) }
+            .taskDropTarget(.project(p.id)) { model.drop($0, onProject: p.id) }
             .tag(SidebarSelection.project(p.id))
     }
 
