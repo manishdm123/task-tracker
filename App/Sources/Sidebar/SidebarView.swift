@@ -27,12 +27,12 @@ struct SidebarView: View {
     @State private var editingHabit: HabitInfo?
     @State private var archivingHabit: HabitInfo?
 
-    private static let symbols: [TimeView: String] = [
+    static let symbols: [TimeView: String] = [
         .today: "sun.max.fill", .thisWeek: "calendar", .thisMonth: "calendar.badge.clock",
         .upcoming: "calendar.badge.plus", .someday: "archivebox",
     ]
 
-    private static func title(_ v: TimeView) -> String {
+    static func title(_ v: TimeView) -> String {
         switch v {
         case .today: "Today"
         case .thisWeek: "This Week"
@@ -45,6 +45,13 @@ struct SidebarView: View {
     var body: some View {
         List(selection: $selection) {
             Section {
+                HStack(spacing: 8) {
+                    Image(systemName: "square.grid.2x2.fill")
+                        .foregroundStyle(Theme.accent)
+                        .frame(width: 20)
+                    Text("Overview").foregroundStyle(Theme.text)
+                }
+                .tag(SidebarSelection.overview)
                 ForEach(TimeView.allCases, id: \.self) { view in
                     HStack(spacing: 8) {
                         Image(systemName: Self.symbols[view] ?? "circle")

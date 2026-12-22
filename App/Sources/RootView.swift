@@ -2,6 +2,7 @@ import SwiftUI
 import TrackerCore
 
 enum SidebarSelection: Hashable {
+    case overview
     case time(TimeView)
     case project(UUID)
     case habit(UUID)
@@ -24,6 +25,8 @@ struct RootView: View {
         } content: {
             Group {
                 switch selection {
+                case .overview:
+                    OverviewView(selectedTask: $selectedTask, onOpen: { selection = $0 })
                 case .time(let view):
                     TimeListView(view: view, selectedTask: $selectedTask)
                 case .project(let id):
@@ -34,7 +37,7 @@ struct RootView: View {
                     Text("Select a list").foregroundStyle(Theme.muted)
                 }
             }
-            .navigationSplitViewColumnWidth(min: 340, ideal: 480)
+            .navigationSplitViewColumnWidth(min: 340, ideal: selection == .overview ? 680 : 480)
             .background(Theme.bg)
             .overlay {
                 if model.gamificationEnabled {

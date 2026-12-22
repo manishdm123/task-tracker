@@ -21,6 +21,7 @@ final class AppModel {
     let service: TaskService
     let habits: HabitService
     let game: GameService
+    let stats: StatsService
     let calendar: Calendar
     let clock: any TrackerCore.Clock
     /// Views read this so they re-query after each mutation.
@@ -61,11 +62,12 @@ final class AppModel {
         UserDefaults.standard.object(forKey: "gamificationEnabled") as? Bool ?? true
     }
 
-    init(service: TaskService, habits: HabitService, game: GameService,
+    init(service: TaskService, habits: HabitService, game: GameService, stats: StatsService,
          calendar: Calendar, clock: any TrackerCore.Clock) {
         self.service = service
         self.habits = habits
         self.game = game
+        self.stats = stats
         self.calendar = calendar
         self.clock = clock
         observeClockChanges()

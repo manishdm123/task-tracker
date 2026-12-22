@@ -64,24 +64,18 @@ struct ProjectView: View {
 
     private func header(_ s: ProjectSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 14) {
-                ProgressPie(fraction: s.total == 0 ? 0 : Double(s.done) / Double(s.total),
-                            color: Color(hex: s.colorHex))
-                    .frame(width: 44, height: 44)
-                Image(systemName: s.icon)
-                    .font(.system(size: 22))
-                    .foregroundStyle(Color(hex: s.colorHex))
-                Text(s.name)
-                    .font(.system(size: 28, weight: .bold))
-                    .foregroundStyle(Theme.text)
-                Spacer()
-                if s.completedAt != nil {
-                    Button("Reopen") { reopen() }
-                        .buttonStyle(.bordered)
-                } else if !s.isDefault {
-                    Button("Complete project") { completing = model.completingProject(id: id) }
-                        .buttonStyle(.bordered)
+            // The button moves below the title when both do not fit on one line.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 14) {
+                    titleRow(s)
+                    Spacer()
+                    projectButton(s)
                 }
+                VStack(alignment: .leading, spacing: 10) {
+                    titleRow(s)
+                    projectButton(s)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             HStack(spacing: 8) {
                 pill("\(s.done) of \(s.total) done", color: Theme.muted)
@@ -94,6 +88,34 @@ struct ProjectView: View {
                          color: Theme.accent)
                 }
             }
+        }
+    }
+
+    private func titleRow(_ s: ProjectSnapshot) -> some View {
+        HStack(spacing: 14) {
+            ProgressPie(fraction: s.total == 0 ? 0 : Double(s.done) / Double(s.total),
+                        color: Color(hex: s.colorHex))
+                .frame(width: 44, height: 44)
+            Image(systemName: s.icon)
+                .font(.system(size: 22))
+                .foregroundStyle(Color(hex: s.colorHex))
+            Text(s.name)
+                .font(.system(size: 28, weight: .bold))
+                .foregroundStyle(Theme.text)
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+                .layoutPriority(1)
+        }
+    }
+
+    @ViewBuilder
+    private func projectButton(_ s: ProjectSnapshot) -> some View {
+        if s.completedAt != nil {
+            Button("Reopen") { reopen() }
+                .buttonStyle(.bordered)
+        } else if !s.isDefault {
+            Button("Complete project") { completing = model.completingProject(id: id) }
+                .buttonStyle(.bordered)
         }
     }
 

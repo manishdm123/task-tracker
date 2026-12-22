@@ -21,8 +21,11 @@ struct TaskTrackerApp: App {
             _ = try service.backfillEarnedXP()
             let habits = HabitService(context: container.mainContext, clock: clock, calendar: calendar)
             let game = GameService(context: container.mainContext, clock: clock, calendar: calendar, habits: habits)
+            let stats = StatsService(context: container.mainContext, clock: clock, calendar: calendar,
+                                     tasks: service, habits: habits, game: game)
             self.container = container
-            self.model = AppModel(service: service, habits: habits, game: game, calendar: calendar, clock: clock)
+            self.model = AppModel(service: service, habits: habits, game: game, stats: stats,
+                                  calendar: calendar, clock: clock)
             self.startupError = nil
         } catch {
             self.container = nil

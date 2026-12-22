@@ -25,7 +25,11 @@ struct PlayerCard: View {
                     }
                 }
             }
-            goalDots(p)
+            HStack(spacing: 5) {
+                GoalDots(count: p.todayCount, goal: p.todayGoal)
+                Spacer()
+                Text("Today's goal").font(.caption).foregroundStyle(Theme.muted)
+            }
         }
         .padding(12)
         .background(RoundedRectangle(cornerRadius: Theme.cardRadius).fill(.white))
@@ -61,20 +65,24 @@ struct PlayerCard: View {
             .accessibilityLabel("Level progress")
             .accessibilityValue("\(Int((value * 100).rounded())) percent")
     }
+}
 
-    private func goalDots(_ p: ProgressSnapshot) -> some View {
-        let filled = min(p.todayCount, p.todayGoal)
-        return HStack(spacing: 5) {
-            ForEach(0..<max(p.todayGoal, 0), id: \.self) { i in
+/// Today's goal as dots, plus the count past the goal. Used by the player card and Overview.
+struct GoalDots: View {
+    let count: Int
+    let goal: Int
+
+    var body: some View {
+        let filled = min(count, goal)
+        HStack(spacing: 5) {
+            ForEach(0..<max(goal, 0), id: \.self) { i in
                 Circle()
                     .fill(i < filled ? Theme.success : Theme.line)
                     .frame(width: 10, height: 10)
             }
-            if p.todayCount > p.todayGoal {
-                Text("+\(p.todayCount - p.todayGoal)").font(.caption).foregroundStyle(Theme.success)
+            if count > goal {
+                Text("+\(count - goal)").font(.caption).foregroundStyle(Theme.success)
             }
-            Spacer()
-            Text("Today's goal").font(.caption).foregroundStyle(Theme.muted)
         }
     }
 }
