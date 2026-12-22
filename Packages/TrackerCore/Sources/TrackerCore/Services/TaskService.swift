@@ -22,7 +22,7 @@ public final class TaskService {
     }
 
     /// Saves, and rolls back on failure so a failed save leaves no dirty state.
-    private func commit() throws {
+    func commit() throws {
         do { try context.save() } catch {
             context.rollback()
             throw error
@@ -137,7 +137,7 @@ extension TaskService {
         let open = (p.tasks ?? []).filter { !$0.isCompleted && !$0.archived }
         switch openTasks {
         case .complete:
-            for t in open { try stampComplete(t, by: .owner, includeOpenChildren: false) }
+            stampComplete(open, by: .owner, includeOpenChildren: false)
         case .move(let target):
             // Roots are open tasks whose parent does not move with them.
             for t in open where !open.contains(where: { $0 === t.parent }) {
@@ -165,7 +165,7 @@ extension TaskService {
         try context.fetch(FetchDescriptor<TaskItem>())
     }
 
-    private func descendants(of t: TaskItem) -> [TaskItem] {
+    func descendants(of t: TaskItem) -> [TaskItem] {
         (t.children ?? []).flatMap { [$0] + descendants(of: $0) }
     }
 
@@ -251,22 +251,30 @@ extension TaskService {
 
     public func complete(_ t: TaskItem, by author: Author = .owner,
                          includeOpenChildren: Bool = false) throws {
-        try stampComplete(t, by: author, includeOpenChildren: includeOpenChildren)
+        stampComplete([t], by: author, includeOpenChildren: includeOpenChildren)
         try commit()
     }
 
-    /// Completes open tasks and freezes each one's XP. Judges lateness per task
-    /// before `completedAt` is set. Tasks already completed are left alone.
-    private func stampComplete(_ t: TaskItem, by author: Author, includeOpenChildren: Bool) throws {
+    /// Completes open tasks and freezes each one's XP. Judges lateness for all of
+    /// them before any `completedAt` is set. Tasks already completed or archived
+    /// are left alone. Returns the tasks it completed, each once. Does not save.
+    @discardableResult
+    func stampComplete(_ tasks: [TaskItem], by author: Author,
+                       includeOpenChildren: Bool) -> [TaskItem] {
+        var targets = tasks
+        if includeOpenChildren { targets += tasks.flatMap { descendants(of: $0) } }
+        var seen: Set<ObjectIdentifier> = []
+        let stamps = targets
+            .filter { !$0.isCompleted && !$0.archived && seen.insert(ObjectIdentifier($0)).inserted }
+            .map { (task: $0, xp: XPRules.taskXP(isSubtask: $0.parent != nil,
+                                                 wasLate: isLate($0), rescued: $0.rescued)) }
         let now = clock.now
-        var targets = [t]
-        if includeOpenChildren { targets += descendants(of: t) }
-        for x in targets where !x.isCompleted {
-            let wasLate = isLate(x)
-            x.earnedXP = XPRules.taskXP(isSubtask: x.parent != nil, wasLate: wasLate, rescued: x.rescued)
+        for (x, xp) in stamps {
+            x.earnedXP = xp
             x.completedAt = now
             x.completedByRaw = author.raw
         }
+        return stamps.map(\.task)
     }
 
     public func uncomplete(_ t: TaskItem) throws {
@@ -277,9 +285,17 @@ extension TaskService {
     }
 
     public func reschedule(_ t: TaskItem, to s: Schedule) throws {
-        if !t.isCompleted && isLate(t) { t.rescued = true }
-        t.schedule = (s == .none && t.parent == nil) ? .someday : s
+        applySchedule(s, to: [t])
         try commit()
+    }
+
+    /// Reschedules tasks, marking open late ones as rescued. Judges lateness for
+    /// all of them before changing any, because a subtask can inherit its late
+    /// parent's date. Does not save.
+    func applySchedule(_ s: Schedule, to tasks: [TaskItem]) {
+        let late = tasks.filter { !$0.isCompleted && isLate($0) }
+        for t in late { t.rescued = true }
+        for t in tasks { t.schedule = (s == .none && t.parent == nil) ? .someday : s }
     }
 
     /// For completed tasks with no stored XP, sets XP from the current rules.
@@ -303,7 +319,7 @@ extension TaskService {
 
     /// Moves a task and all its descendants to `p`. A subtask becomes top level;
     /// no date then means Someday. Does not save.
-    private func relocate(_ t: TaskItem, to p: Project) {
+    func relocate(_ t: TaskItem, to p: Project) {
         if t.parent != nil {
             t.parent = nil
             if t.schedule == .none { t.schedule = .someday }
@@ -324,6 +340,13 @@ extension TaskService {
     }
 
     public func delete(_ t: TaskItem) throws {
+        remove(t)
+        try commit()
+    }
+
+    /// Archives a completed task; deletes an open one with its open descendants.
+    /// Does not save.
+    func remove(_ t: TaskItem) {
         if t.isCompleted {
             t.archived = true
             // Open children keep their project and become top level.
@@ -337,7 +360,6 @@ extension TaskService {
             for d in all where !d.isCompleted { context.delete(d) }
             context.delete(t)
         }
-        try commit()
     }
 
     // MARK: Queries
