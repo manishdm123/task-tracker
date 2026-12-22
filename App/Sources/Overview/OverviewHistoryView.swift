@@ -175,10 +175,12 @@ struct OverviewHistoryView: View {
                 .foregroundStyle(Theme.text)
             Chart(bars, id: \.first.key) { bar in
                 BarMark(x: .value("Date", String(bar.first.key)),
-                        y: .value("Completions", bar.count),
+                        y: .value("Completions", height(bar, top: top)),
                         width: .ratio(0.7))
                     .foregroundStyle(color(bar))
                     .accessibilityLabel(barLabel(bar, l.period))
+                    // The count, not the height: a freeze stub is not a completion.
+                    .accessibilityValue("\(bar.count)")
             }
             .chartYScale(domain: 0...top)
             .chartXAxis {
@@ -214,6 +216,13 @@ struct OverviewHistoryView: View {
                 ? model.format(date(bar.last)) { $0.month(.narrow) }
                 : nil
         }
+    }
+
+    /// A used freeze with no completions gets a short stub, so it can be seen. A miss does not.
+    private func height(_ bar: StatsBar, top: Int) -> Double {
+        model.gamificationEnabled && bar.status == .frozen && bar.count == 0
+            ? Double(top) * 0.04
+            : Double(bar.count)
     }
 
     private func color(_ bar: StatsBar) -> Color {
