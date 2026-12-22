@@ -5,7 +5,10 @@ struct TimeListView: View {
     @Environment(AppModel.self) private var model
     let view: TimeView
     @Binding var selectedTask: UUID?
+    /// In drawn order.
     @State private var tasks: [TaskItem] = []
+    /// The timeline group of each task; empty outside Upcoming.
+    @State private var groups: [UUID: UpcomingGroup] = [:]
     /// The view `tasks` was loaded for; held rows carry over only within the same view.
     @State private var loadedView: TimeView?
 
@@ -68,10 +71,10 @@ struct TimeListView: View {
                         .foregroundStyle(Theme.muted)
                         .padding(.top, 20)
                 }
-                ForEach(tasks, id: \.id) { task in
-                    TaskRow(task: task, isSelected: selectedTask == task.id,
-                            onDeleted: { prune($0) })
-                        .onTapGesture { selectedTask = task.id }
+                if view == .upcoming {
+                    timeline
+                } else {
+                    ForEach(tasks, id: \.id) { row($0) }
                 }
             }
             .padding(28)
@@ -80,6 +83,57 @@ struct TimeListView: View {
         .contentMargins(.bottom, 86, for: .scrollContent)
         .background(Theme.bg)
         .task(id: LoadKey(view: view, revision: model.revision)) { load() }
+    }
+
+    private func row(_ task: TaskItem) -> some View {
+        TaskRow(task: task, isSelected: selectedTask == task.id, onDeleted: { prune($0) })
+            .onTapGesture { selectedTask = task.id }
+    }
+
+    /// Built from `tasks`, so a pruned task leaves its group and an empty group disappears.
+    private var timeline: some View {
+        let sections = upcomingSections(tasks) { groups[$0.id] }
+        let color = Theme.color(for: .upcoming)
+        return VStack(alignment: .leading, spacing: 0) {
+            ForEach(sections, id: \.0) { group, rows in
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 10) {
+                        Circle()
+                            .fill(color)
+                            .frame(width: 9, height: 9)
+                        Text(header(for: group))
+                            .font(.headline)
+                            .foregroundStyle(Theme.text)
+                    }
+                    ForEach(rows, id: \.id) { row($0).padding(.leading, 19) }
+                }
+                .padding(.bottom, 16)
+                .background(alignment: .leading) {
+                    // The line starts at the first dot and runs through the later groups.
+                    Rectangle()
+                        .fill(color.opacity(0.35))
+                        .frame(width: 1)
+                        .padding(.top, group == sections.first?.0 ? 8 : 0)
+                        .padding(.leading, 4)
+                }
+            }
+        }
+    }
+
+    private func header(for group: UpcomingGroup) -> String {
+        switch group {
+        case .week(let monday):
+            let sunday = model.calendar.endOfWeek(monday)
+            let text = { (day: Day) in
+                model.format(day.startDate(in: model.calendar)) { $0.day().month(.abbreviated) }
+            }
+            return "\(text(monday)) – \(text(sunday))"
+        case .month(let first):
+            let date = first.startDate(in: model.calendar)
+            return first.year == model.today.year
+                ? model.format(date) { $0.month(.wide) }
+                : model.format(date) { $0.month(.wide).year() }
+        }
     }
 
     private struct LoadKey: Hashable { let view: TimeView; let revision: Int }
@@ -93,11 +147,27 @@ struct TimeListView: View {
     private func load() {
         do {
             let old = loadedView == view ? tasks : []
-            let next = keepingRecentlyCompleted(old: old, new: try model.service.openTasks(in: view),
-                                                held: model.recentlyCompleted)
+            let new: [TaskItem]
+            var newGroups: [UUID: UpcomingGroup] = [:]
+            if view == .upcoming {
+                let timeline = try model.service.upcomingTimeline()
+                for (group, rows) in timeline {
+                    for task in rows { newGroups[task.id] = group }
+                }
+                new = timeline.flatMap(\.1)
+            } else {
+                new = try model.service.openTasks(in: view)
+            }
+            var next = keepingRecentlyCompleted(old: old, new: new, held: model.recentlyCompleted)
+            if view == .upcoming {
+                // A held row keeps the group it had.
+                for task in next where newGroups[task.id] == nil { newGroups[task.id] = groups[task.id] }
+                next = upcomingSections(next) { newGroups[$0.id] }.flatMap(\.1)
+            }
             loadedView = view
             withAnimation(completedRowsLeave(old: old, new: next) ? .easeInOut(duration: 0.35) : nil) {
                 tasks = next
+                groups = newGroups
             }
         } catch {
             model.lastError = String(describing: error)

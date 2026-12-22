@@ -372,6 +372,13 @@ extension TaskService {
             .sorted(by: scheduleOrder)
     }
 
+    public func upcomingTimeline() throws -> [(UpcomingGroup, [TaskItem])] {
+        let day = today
+        return upcomingSections(try openTasks(in: .upcoming)) {
+            upcomingGroup(for: effectiveSchedule($0), today: day, calendar: calendar)
+        }
+    }
+
     public func sections(for p: Project) -> [(ProjectSection, [TaskItem])] {
         let day = today
         let open = (p.tasks ?? []).filter { t in

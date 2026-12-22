@@ -47,3 +47,42 @@ public func projectSection(for s: Schedule, today: Day, calendar: Calendar) -> P
     if belongs(s, to: .upcoming, today: today, calendar: calendar) { return .later }
     return .someday
 }
+
+/// A heading of the Upcoming timeline. Weeks sort before months, each oldest first.
+public enum UpcomingGroup: Hashable, Sendable, Comparable {
+    /// The Monday of the week.
+    case week(Day)
+    /// The 1st of the month.
+    case month(Day)
+
+    public static func < (lhs: UpcomingGroup, rhs: UpcomingGroup) -> Bool {
+        switch (lhs, rhs) {
+        case let (.week(a), .week(b)), let (.month(a), .month(b)): a < b
+        case (.week, .month): true
+        case (.month, .week): false
+        }
+    }
+}
+
+/// The timeline group of a schedule, or nil when it is not in Upcoming. Dates and weeks in the
+/// 4 weeks after the current one group by week; everything else groups by month.
+public func upcomingGroup(for s: Schedule, today: Day, calendar: Calendar) -> UpcomingGroup? {
+    guard belongs(s, to: .upcoming, today: today, calendar: calendar),
+          let first = s.firstDay(calendar: calendar) else { return nil }
+    if s.kind != .month {
+        let current = calendar.startOfWeek(today)
+        let week = calendar.startOfWeek(first)
+        if week > current && week <= current.adding(days: 28, calendar: calendar) { return .week(week) }
+    }
+    return .month(calendar.startOfMonth(first))
+}
+
+/// Groups items into timeline order; items keep their order within a group.
+public func upcomingSections<Item>(_ items: [Item],
+                                   group: (Item) -> UpcomingGroup?) -> [(UpcomingGroup, [Item])] {
+    var groups: [UpcomingGroup: [Item]] = [:]
+    for item in items {
+        if let key = group(item) { groups[key, default: []].append(item) }
+    }
+    return groups.sorted { $0.key < $1.key }.map { ($0.key, $0.value) }
+}
