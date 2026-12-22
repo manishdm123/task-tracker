@@ -148,7 +148,7 @@ struct OverviewNowView: View {
 
     private var habitsCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            cardHeader("Habits · last 12 weeks", detail: "% of periods hit")
+            cardHeader("Habits · last 12 periods", detail: "% of periods hit")
             ForEach(habits) { h in
                 Divider().overlay(Theme.line)
                 Button { onOpen(.habit(h.id)) } label: {
@@ -366,7 +366,7 @@ private struct OverviewTaskRow: View {
     }
 }
 
-private extension View {
+extension View {
     /// Soft white card (spec 15).
     func overviewCard() -> some View {
         padding(14)

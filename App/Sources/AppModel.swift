@@ -30,6 +30,8 @@ final class AppModel {
     }
     /// Level, XP, streak and daily-goal snapshot for the player card and Settings.
     private(set) var progress = ProgressSnapshot()
+    /// Last week's figures while the summary card shows (spec 12.6), else nil.
+    private(set) var weeklySummary: PeriodStats?
     /// Badges earned since the last toast; Task 9 shows and clears them.
     var newBadges: [BadgeID] = []
     /// Mirrors the `gamificationEnabled` setting. Every gamified view reads this one value.
@@ -55,6 +57,7 @@ final class AppModel {
     }
 
     private static let lastCelebratedLevelKey = "lastCelebratedLevel"
+    private static let summaryDismissedKey = "weeklySummaryDismissedWeek"
     /// How long a completed row stays in place before it moves.
     private static let completedHold: Duration = .seconds(1)
 
@@ -95,10 +98,29 @@ final class AppModel {
                 freezeUsedYesterday: streak.frozenDays.contains(yesterday),
                 todayCount: try game.completions(on: today),
                 todayGoal: try game.dailyGoal(on: today))
+            weeklySummary = try currentWeeklySummary()
         } catch {
             lastError = String(describing: error)
         }
         checkLevelUp()
+    }
+
+    private func currentWeeklySummary() throws -> PeriodStats? {
+        let thisWeek = calendar.startOfWeek(today).key
+        let dismissed = UserDefaults.standard.object(forKey: Self.summaryDismissedKey) as? Int
+        // A closed card needs no report until the next week.
+        guard dismissed != thisWeek else { return nil }
+        let lastWeek = try stats.report(.week, offset: -1).current
+        // The bar counts include habit check-ins, so a habits-only week still counts.
+        let completions = lastWeek.bars.reduce(0) { $0 + $1.count }
+        return shouldShowWeeklySummary(thisWeek: thisWeek, lastDismissedWeek: dismissed,
+                                       lastWeekCompletions: completions) ? lastWeek : nil
+    }
+
+    /// Closes the summary card until the next week.
+    func dismissWeeklySummary() {
+        UserDefaults.standard.set(calendar.startOfWeek(today).key, forKey: Self.summaryDismissedKey)
+        weeklySummary = nil
     }
 
     /// Shows the level-up overlay once per new level. A level lost by un-completing

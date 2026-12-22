@@ -214,6 +214,19 @@ struct StatsTests {
         #expect(bars.allSatisfy { $0.status == nil })
     }
 
+    // MARK: Weekly summary
+
+    @Test func weeklySummaryRule() {
+        func show(_ dismissed: Int?, _ completions: Int) -> Bool {
+            shouldShowWeeklySummary(thisWeek: 20261221, lastDismissedWeek: dismissed,
+                                    lastWeekCompletions: completions)
+        }
+        #expect(show(nil, 4))
+        #expect(!show(20261221, 4))
+        #expect(show(20261214, 4))
+        #expect(!show(nil, 0))
+    }
+
     // MARK: Overview
 
     @Test func overviewCards() throws {

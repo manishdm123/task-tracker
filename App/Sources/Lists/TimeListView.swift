@@ -66,6 +66,10 @@ struct TimeListView: View {
                     .font(.callout)
                     .foregroundStyle(Theme.muted)
                     .padding(.bottom, 12)
+                if view == .today {
+                    WeeklySummaryCard()
+                        .padding(.bottom, 6)
+                }
                 if tasks.isEmpty {
                     Text(view == .someday ? "Nothing parked here." : "Nothing here.")
                         .foregroundStyle(Theme.muted)

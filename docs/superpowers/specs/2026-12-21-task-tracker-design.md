@@ -250,7 +250,7 @@ Top to bottom:
 
 - Sidebar: ring + "1/3 wk".
 - Habit detail: ring, 12-week heatmap, % of periods hit, best run, pause/resume button.
-- Overview: per-habit 12-week heatmap row (see 14).
+- Overview: per-habit 12-period heatmap row (see 14).
 
 ## 12. Gamification
 
@@ -328,7 +328,7 @@ Title: Overview, with today's date. A segmented control: **Now** | **History**.
 **Now tab:**
 - Three cards side by side: **Today**, **This Week**, **This Month**. Each shows "N open · M done"; today's card also shows goal dots. Lists open tasks (checkbox, title, project dot + name). Shows up to 4, then "+N more" (opens that view). Tasks can be completed from here.
 - **Late, by project** card: each project with its late count (orange; green 0). Hint: "Complete a late task: +15 XP rescue bonus."
-- **Habits · last 12 weeks** card: one row per habit — icon, name, target, 12-cell heatmap (darker = closer to target; hatched = paused), % of periods hit, best run.
+- **Habits · last 12 periods** card: one row per habit — icon, name, target, 12-cell heatmap (darker = closer to target; hatched = paused), % of periods hit, best run.
 
 **History tab:**
 - Period switch: Week | Month | Year.
@@ -510,3 +510,4 @@ Rules:
 | 2026-12-21: Multi-select covers open tasks only; completed rows keep single selection | Builder, Phase 3 plan |
 | 2026-12-21: Rescued KPI counts tasks completed for +15 XP (late when completed, or rescued earlier) | Builder, Phase 3 plan |
 | 2026-12-21: The Upcoming week groups also cover the current week: a next-month date in a week that spans the month end stays in that week, so the timeline is in date order | Builder, Phase 3 build |
+| 2026-12-21: The Overview habits card is titled "Habits · last 12 periods", because its cells are days for daily habits and months for monthly habits | Builder, Phase 3 build |
