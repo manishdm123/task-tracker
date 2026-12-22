@@ -23,7 +23,8 @@ struct RootView: View {
             SidebarView(selection: $page)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 280)
         } content: {
-            Group {
+            // Not a Group: its modifiers would restart on each page, and lose the column width.
+            ZStack {
                 switch page {
                 case .overview:
                     OverviewView(selection: $selection, onOpen: { page = $0 })
@@ -37,7 +38,8 @@ struct RootView: View {
                     Text("Select a list").foregroundStyle(Theme.muted)
                 }
             }
-            .navigationSplitViewColumnWidth(min: 340, ideal: page == .overview ? 680 : 480)
+            .navigationSplitViewColumnWidth(min: 340, ideal: 480)
+            .background(OverviewColumnWidth(isOverview: page == .overview))
             .background(Theme.bg)
             .overlay {
                 if model.gamificationEnabled {
