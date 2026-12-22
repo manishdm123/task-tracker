@@ -21,13 +21,14 @@ private struct ProjectSnapshot {
 struct ProjectView: View {
     @Environment(AppModel.self) private var model
     let id: UUID
-    @Binding var selectedTask: UUID?
+    @Binding var selection: TaskSelection
     @State private var snap: ProjectSnapshot?
     @State private var editingNotes = false
     @State private var draft = ""
     @State private var showAllCompleted = false
     @State private var completing: CompletingProject?
     @FocusState private var notesFocused: Bool
+    @FocusState private var listFocused: Bool
 
     private static let completedLimit = 10
 
@@ -40,7 +41,8 @@ struct ProjectView: View {
                     ForEach(snap.sections, id: \.0) { section, tasks in
                         sectionHeader(section, count: tasks.count)
                         ForEach(tasks, id: \.id) { task in
-                            TaskTree(task: task, selectedTask: $selectedTask, onDeleted: prune)
+                            TaskTree(task: task, selection: selection, order: visibleIDs,
+                                     onTap: tap, onDeleted: prune)
                         }
                     }
                     completedSection(snap)
@@ -52,6 +54,7 @@ struct ProjectView: View {
             }
         }
         .contentMargins(.bottom, 86, for: .scrollContent)
+        .multiSelect($selection, order: visibleIDs, focus: $listFocused, onDeleted: prune)
         .background(Theme.bg)
         .task(id: LoadKey(id: id, revision: model.revision, all: showAllCompleted)) { load() }
         .completeProjectFlow(item: $completing)
@@ -202,8 +205,8 @@ struct ProjectView: View {
                     Text(dayLabel(day)).font(.caption).foregroundStyle(Theme.muted).padding(.top, 4)
                     ForEach(tasks, id: \.id) { task in
                         VStack(alignment: .leading, spacing: 3) {
-                            TaskRow(task: task, isSelected: selectedTask == task.id)
-                                .onTapGesture { selectedTask = task.id }
+                            TaskRow(task: task, isSelected: selection.ids.contains(task.id))
+                                .onTapGesture { tap(task.id) }
                             if !task.isGone, let marks = marks(task) {
                                 Text(marks).font(.caption).foregroundStyle(Theme.muted).padding(.leading, 14)
                             }
@@ -231,6 +234,20 @@ struct ProjectView: View {
         return model.format(d.startDate(in: model.calendar)) { $0.day().month(.wide) }
     }
 
+    // MARK: Selection
+
+    /// The tasks a multi-selection can hold: the open rows, nested subtasks included.
+    private func visibleIDs() -> [UUID] { openIDs(snap?.sections ?? []) }
+
+    private func openIDs(_ sections: [(ProjectSection, [TaskItem])]) -> [UUID] {
+        model.service.openIDsInDrawnOrder(sections.flatMap(\.1), held: model.recentlyCompleted)
+    }
+
+    private func tap(_ id: UUID) {
+        handleTap(id, order: visibleIDs(), selection: &selection)
+        listFocused = true
+    }
+
     // MARK: Data
 
     private func load() {
@@ -239,6 +256,7 @@ struct ProjectView: View {
                 + model.service.completedProjects()
             guard let p = candidates.first(where: { $0.id == id }) else {
                 snap = nil
+                selection.listReloaded(visible: [])
                 return
             }
             let progress = model.service.progress(for: p)
@@ -272,6 +290,7 @@ struct ProjectView: View {
                 sections: sections, completed: shown,
                 completedTotal: all.reduce(0) { $0 + $1.1.count })
             withAnimation(leaving ? .easeInOut(duration: 0.35) : nil) { snap = next }
+            selection.listReloaded(visible: openIDs(sections))
         } catch {
             model.lastError = String(describing: error)
         }
@@ -279,7 +298,7 @@ struct ProjectView: View {
 
     /// Drops deleted tasks (and subtasks) from the snapshot and selection before the delete.
     private func prune(_ ids: Set<UUID>) {
-        if let selectedTask, ids.contains(selectedTask) { self.selectedTask = nil }
+        selection.remove(ids)
         guard var s = snap else { return }
         s.sections = s.sections.map { ($0.0, $0.1.filter { !ids.contains($0.id) }) }
             .filter { !$0.1.isEmpty }
@@ -312,7 +331,10 @@ struct ProjectView: View {
 struct TaskTree: View {
     @Environment(AppModel.self) private var model
     let task: TaskItem
-    @Binding var selectedTask: UUID?
+    let selection: TaskSelection
+    /// The open rows of the page in drawn order.
+    let order: () -> [UUID]
+    let onTap: (UUID) -> Void
     let onDeleted: (Set<UUID>) -> Void
 
     var body: some View {
@@ -326,20 +348,14 @@ struct TaskTree: View {
 
     private var tree: some View {
         VStack(alignment: .leading, spacing: 6) {
-            TaskRow(task: task, isSelected: selectedTask == task.id,
+            TaskRow(task: task, isSelected: selection.ids.contains(task.id),
+                    selected: model.selectedTasks(with: task.id, selection: selection, order: order),
                     onDeleted: onDeleted)
-                .onTapGesture { selectedTask = task.id }
-            ForEach(openChildren, id: \.id) { child in
-                TaskTree(task: child, selectedTask: $selectedTask, onDeleted: onDeleted)
+                .onTapGesture { onTap(task.id) }
+            ForEach(model.service.nestedSubtasks(of: task, held: model.recentlyCompleted), id: \.id) { child in
+                TaskTree(task: child, selection: selection, order: order, onTap: onTap, onDeleted: onDeleted)
                     .padding(.leading, 30)
             }
         }
-    }
-
-    private var openChildren: [TaskItem] {
-        (task.children ?? [])
-            .filter { !$0.isGone && !$0.archived
-                && (!$0.isCompleted || model.recentlyCompleted.contains($0.id)) }
-            .sorted { $0.sortOrder != $1.sortOrder ? $0.sortOrder < $1.sortOrder : $0.createdAt < $1.createdAt }
     }
 }

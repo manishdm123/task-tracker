@@ -4,7 +4,7 @@ import TrackerCore
 /// The Overview page (spec 14): what is open now, and the history.
 struct OverviewView: View {
     @Environment(AppModel.self) private var model
-    @Binding var selectedTask: UUID?
+    @Binding var selection: TaskSelection
     /// Opens another sidebar page: a list, a project or a habit.
     let onOpen: (SidebarSelection) -> Void
     @State private var tab = Tab.now
@@ -31,7 +31,7 @@ struct OverviewView: View {
                 }
                 WeeklySummaryCard()
                 switch tab {
-                case .now: OverviewNowView(selectedTask: $selectedTask, onOpen: onOpen)
+                case .now: OverviewNowView(selection: $selection, onOpen: onOpen)
                 case .history: OverviewHistoryView()
                 }
             }

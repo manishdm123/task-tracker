@@ -56,6 +56,17 @@ final class AppModel {
         let serial: Int
     }
 
+    /// The last bulk Complete and its total XP; `BulkXPFloat` floats it.
+    private(set) var lastBulkGain: BulkGain?
+    /// The `revision` at which the last bulk Complete started. A checkbox armed at or
+    /// before it stays quiet, because the bulk action has one combined effect.
+    private(set) var lastBulkRevision = -1
+
+    struct BulkGain: Equatable {
+        let xp: Int
+        let serial: Int
+    }
+
     private static let lastCelebratedLevelKey = "lastCelebratedLevel"
     private static let summaryDismissedKey = "weeklySummaryDismissedWeek"
     /// How long a completed row stays in place before it moves.
@@ -258,6 +269,23 @@ final class AppModel {
         ]
     }
 
+    /// The live tasks with these ids, in the same order.
+    func tasks(_ ids: [UUID]) -> [TaskItem] {
+        do {
+            return try ids.compactMap { try service.task(id: $0) }.filter { !$0.isGone }
+        } catch {
+            lastError = String(describing: error)
+            return []
+        }
+    }
+
+    /// Runs a mutation with the open project `id` as one `perform`.
+    func perform(withProject id: UUID, _ work: (Project) throws -> Void) {
+        perform {
+            if let p = try service.projects().first(where: { $0.id == id }) { try work(p) }
+        }
+    }
+
     /// Completes a task, or asks first (through `confirm`) when it has open subtasks.
     func toggleCompletion(of task: TaskItem, confirm: (Int) -> Void) {
         if task.isCompleted {
@@ -268,18 +296,40 @@ final class AppModel {
         if open > 0 { confirm(open) } else { complete(task) }
     }
 
-    /// Completes a task (and, if asked, its open subtasks), plays the sound, and keeps
-    /// the rows in place for ~1 s before they move to Completed. Every checkbox ends here.
+    /// Completes a task and, if asked, its open subtasks. Every checkbox ends here.
     func complete(_ task: TaskItem, includeOpenChildren: Bool = false) {
         var held: Set<UUID> = [task.id]
         // Only rows that were open before the write; completed ones are already in Completed.
         if includeOpenChildren { held.formUnion(service.openDescendantIDs(of: task)) }
+        completeHolding(held) { try service.complete(task, includeOpenChildren: includeOpenChildren) }
+    }
+
+    /// Completes several tasks as one action: one sound and one float with the total XP.
+    func completeAll(_ tasks: [TaskItem], includeOpenChildren: Bool) {
+        let open = tasks.filter { !$0.isCompleted }
+        var held = Set(open.map(\.id))
+        if includeOpenChildren {
+            for task in open { held.formUnion(service.openDescendantIDs(of: task)) }
+        }
+        var xp = 0
+        lastBulkRevision = revision
+        let saved = completeHolding(held) {
+            xp = try service.bulkComplete(open, includeOpenChildren: includeOpenChildren).xp
+        }
+        guard saved, gamificationEnabled, xp > 0 else { return }
+        lastBulkGain = BulkGain(xp: xp, serial: (lastBulkGain?.serial ?? 0) + 1)
+    }
+
+    /// Runs a completing write, plays the sound, and keeps the `held` rows in place for
+    /// ~1 s before they move to Completed. Returns false when the write failed.
+    @discardableResult
+    private func completeHolding(_ held: Set<UUID>, _ write: () throws -> Void) -> Bool {
         let added = held.subtracting(recentlyCompleted)
         // Insert before the write: the revision bump reloads the lists, which read this set.
         recentlyCompleted.formUnion(added)
-        guard perform({ try service.complete(task, includeOpenChildren: includeOpenChildren) }) else {
+        guard perform(write) else {
             recentlyCompleted.subtract(added)
-            return
+            return false
         }
         playCheckOffSound()
         Task { @MainActor [weak self] in
@@ -292,6 +342,7 @@ final class AppModel {
             recentlyCompleted.subtract(added)
             revision += 1
         }
+        return true
     }
 
     private func playCheckOffSound() {

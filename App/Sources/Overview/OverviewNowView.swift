@@ -30,7 +30,7 @@ private struct LateSnapshot: Identifiable {
 /// The Now tab: open tasks by period, late tasks by project and habit history.
 struct OverviewNowView: View {
     @Environment(AppModel.self) private var model
-    @Binding var selectedTask: UUID?
+    @Binding var selection: TaskSelection
     let onOpen: (SidebarSelection) -> Void
     @State private var cards: [CardSnapshot] = []
     @State private var late: [LateSnapshot] = []
@@ -77,8 +77,8 @@ struct OverviewNowView: View {
             }
             ForEach(c.shown) { row in
                 Divider().overlay(Theme.line)
-                OverviewTaskRow(task: row.task, isSelected: selectedTask == row.id) {
-                    selectedTask = row.id
+                OverviewTaskRow(task: row.task, isSelected: selection.ids.contains(row.id)) {
+                    selection.click(row.id)
                 }
             }
             if c.more > 0 {

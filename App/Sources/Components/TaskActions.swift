@@ -1,12 +1,11 @@
 import SwiftUI
 import TrackerCore
 
-/// Asks once before completing a task that still has open subtasks (spec 9.3).
+/// Asks once before completing tasks that still have open subtasks (spec 9.3).
 struct CompleteAllConfirmation: ViewModifier {
-    @Environment(AppModel.self) private var model
-    let task: TaskItem
     /// Open subtask count while the dialog is showing; nil otherwise.
     @Binding var pending: Int?
+    let onConfirm: () -> Void
 
     func body(content: Content) -> some View {
         let count = pending ?? 0
@@ -15,18 +14,76 @@ struct CompleteAllConfirmation: ViewModifier {
             isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
             titleVisibility: .visible
         ) {
-            Button("Complete all") {
-                model.complete(task, includeOpenChildren: true)
-            }
+            Button("Complete all", action: onConfirm)
             Button("Cancel", role: .cancel) {}
         }
     }
 }
 
+private struct CompleteAllForTask: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let task: TaskItem
+    @Binding var pending: Int?
+
+    func body(content: Content) -> some View {
+        content.modifier(CompleteAllConfirmation(pending: $pending) {
+            model.complete(task, includeOpenChildren: true)
+        })
+    }
+}
+
+/// Asks once, then deletes the tasks with their open subtasks.
+struct DeleteConfirmation: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let title: String
+    @Binding var isPresented: Bool
+    let tasks: () -> [TaskItem]
+    /// Called before the delete with the ids of the tasks and all their descendants.
+    let onDeleted: (Set<UUID>) -> Void
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog(title, isPresented: $isPresented, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                let doomed = tasks()
+                onDeleted(doomed.reduce(into: Set(doomed.map(\.id))) {
+                    $0.formUnion(model.service.descendantIDs(of: $1))
+                })
+                model.perform { try model.service.bulkDelete(doomed) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Open subtasks are deleted too. This cannot be undone.")
+        }
+    }
+}
+
+/// The multi-selection that a row is part of.
+struct SelectedTasks {
+    let count: Int
+    /// The live tasks, in on-screen order; looked up only for actions.
+    let tasks: () -> [TaskItem]
+
+    var deleteTitle: String { "Delete \(count) tasks?" }
+}
+
+/// The projects as menu items, shared by the context menu and the selection bar.
+struct ProjectChoiceButtons: View {
+    @Environment(AppModel.self) private var model
+    let onPick: (UUID) -> Void
+
+    var body: some View {
+        ForEach(model.projectChoices, id: \.id) { choice in
+            Button(choice.name) { onPick(choice.id) }
+        }
+    }
+}
+
 /// Context menu for open tasks: Reschedule, Move to project, Rename, Delete.
+/// On a row of a multi-selection it acts on the whole selection, without Rename.
 struct TaskContextActions: ViewModifier {
     @Environment(AppModel.self) private var model
     let task: TaskItem
+    let selected: SelectedTasks?
     /// Called before the delete with the ids of the task and its descendants.
     let onDeleted: (Set<UUID>) -> Void
     @State private var renaming = false
@@ -39,36 +96,34 @@ struct TaskContextActions: ViewModifier {
                     Menu("Reschedule") {
                         ForEach(model.quickScheduleChoices().filter { $0.label != "Next month" }, id: \.label) { choice in
                             Button(choice.label) {
-                                model.perform { try model.service.reschedule(task, to: choice.schedule) }
+                                model.perform { try model.service.bulkReschedule(targets(), to: choice.schedule) }
                             }
                         }
                     }
                     Menu("Move to project") {
-                        ForEach(model.projectChoices, id: \.id) { choice in
-                            Button(choice.name) { move(to: choice.id) }
-                        }
+                        ProjectChoiceButtons { move(to: $0) }
                     }
-                    Button("Rename…") { renaming = true }
+                    if selected == nil {
+                        Button("Rename…") { renaming = true }
+                    }
                     Divider()
                     Button("Delete…", role: .destructive) { confirmingDelete = true }
                 }
             }
             .sheet(isPresented: $renaming) { RenameTaskSheet(task: task) }
-            .confirmationDialog("Delete “\(task.title)”?", isPresented: $confirmingDelete,
-                                titleVisibility: .visible) {
-                Button("Delete", role: .destructive) {
-                    onDeleted(model.service.descendantIDs(of: task).union([task.id]))
-                    model.perform { try model.service.delete(task) }
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Open subtasks are deleted too. This cannot be undone.")
-            }
+            .modifier(DeleteConfirmation(title: selected?.deleteTitle ?? "Delete “\(task.title)”?",
+                                         isPresented: $confirmingDelete, tasks: targets,
+                                         onDeleted: onDeleted))
     }
 
+    private func targets() -> [TaskItem] { selected?.tasks() ?? [task] }
+
     private func move(to id: UUID) {
-        model.perform {
-            if let p = try model.service.projects().first(where: { $0.id == id }) {
+        model.perform(withProject: id) { p in
+            if let selected {
+                try model.service.bulkMove(selected.tasks(), to: p)
+            } else {
+                // Unlike a bulk move, this also lifts a subtask to top level in its own project.
                 try model.service.move(task, to: p)
             }
         }
@@ -113,17 +168,13 @@ struct RenameTaskSheet: View {
     }
 }
 
-extension TaskItem {
-    /// True once the task is deleted or detached; its properties must not be read.
-    var isGone: Bool { isDeleted || modelContext == nil }
-}
-
 extension View {
     func completeAllConfirmation(for task: TaskItem, pending: Binding<Int?>) -> some View {
-        modifier(CompleteAllConfirmation(task: task, pending: pending))
+        modifier(CompleteAllForTask(task: task, pending: pending))
     }
 
-    func taskContextActions(for task: TaskItem, onDeleted: @escaping (Set<UUID>) -> Void) -> some View {
-        modifier(TaskContextActions(task: task, onDeleted: onDeleted))
+    func taskContextActions(for task: TaskItem, selected: SelectedTasks?,
+                            onDeleted: @escaping (Set<UUID>) -> Void) -> some View {
+        modifier(TaskContextActions(task: task, selected: selected, onDeleted: onDeleted))
     }
 }

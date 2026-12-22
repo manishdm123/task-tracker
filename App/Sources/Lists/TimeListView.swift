@@ -4,13 +4,14 @@ import TrackerCore
 struct TimeListView: View {
     @Environment(AppModel.self) private var model
     let view: TimeView
-    @Binding var selectedTask: UUID?
+    @Binding var selection: TaskSelection
     /// In drawn order.
     @State private var tasks: [TaskItem] = []
     /// The timeline group of each task; empty outside Upcoming.
     @State private var groups: [UUID: UpcomingGroup] = [:]
     /// The view `tasks` was loaded for; held rows carry over only within the same view.
     @State private var loadedView: TimeView?
+    @FocusState private var listFocused: Bool
 
     private var title: String {
         switch view {
@@ -80,13 +81,26 @@ struct TimeListView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .contentMargins(.bottom, 86, for: .scrollContent)
+        .multiSelect($selection, order: visibleIDs, focus: $listFocused, onDeleted: prune)
         .background(Theme.bg)
         .task(id: LoadKey(view: view, revision: model.revision)) { load() }
     }
 
     private func row(_ task: TaskItem) -> some View {
-        TaskRow(task: task, isSelected: selectedTask == task.id, onDeleted: { prune($0) })
-            .onTapGesture { selectedTask = task.id }
+        TaskRow(task: task, isSelected: selection.ids.contains(task.id),
+                selected: model.selectedTasks(with: task.id, selection: selection, order: visibleIDs),
+                onDeleted: prune)
+            .onTapGesture {
+                handleTap(task.id, order: visibleIDs(), selection: &selection)
+                listFocused = true
+            }
+    }
+
+    /// The tasks a multi-selection can hold; held completed rows are left out.
+    private func visibleIDs() -> [UUID] { openIDs(tasks) }
+
+    private func openIDs(_ rows: [TaskItem]) -> [UUID] {
+        rows.filter { !$0.isGone && !$0.isCompleted }.map(\.id)
     }
 
     /// Built from `tasks`, so a pruned task leaves its group and an empty group disappears.
@@ -139,7 +153,7 @@ struct TimeListView: View {
 
     /// Drops the deleted tasks (and their subtasks) before the delete, so no view reads them.
     private func prune(_ ids: Set<UUID>) {
-        if let selectedTask, ids.contains(selectedTask) { self.selectedTask = nil }
+        selection.remove(ids)
         tasks.removeAll { ids.contains($0.id) }
     }
 
@@ -168,6 +182,7 @@ struct TimeListView: View {
                 tasks = next
                 groups = newGroups
             }
+            selection.listReloaded(visible: openIDs(next))
         } catch {
             model.lastError = String(describing: error)
         }

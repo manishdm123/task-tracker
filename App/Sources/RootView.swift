@@ -10,34 +10,34 @@ enum SidebarSelection: Hashable {
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
-    @State private var selection: SidebarSelection? = .time(.today)
-    @State private var selectedTask: UUID?
+    @State private var page: SidebarSelection? = .time(.today)
+    @State private var selection = TaskSelection()
 
     private var openProjectID: UUID? {
-        if case .project(let id) = selection { id } else { nil }
+        if case .project(let id) = page { id } else { nil }
     }
 
     var body: some View {
         @Bindable var model = model
         NavigationSplitView {
-            SidebarView(selection: $selection)
+            SidebarView(selection: $page)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 280)
         } content: {
             Group {
-                switch selection {
+                switch page {
                 case .overview:
-                    OverviewView(selectedTask: $selectedTask, onOpen: { selection = $0 })
+                    OverviewView(selection: $selection, onOpen: { page = $0 })
                 case .time(let view):
-                    TimeListView(view: view, selectedTask: $selectedTask)
+                    TimeListView(view: view, selection: $selection)
                 case .project(let id):
-                    ProjectView(id: id, selectedTask: $selectedTask)
+                    ProjectView(id: id, selection: $selection)
                 case .habit(let id):
                     HabitView(id: id).id(id)
                 case nil:
                     Text("Select a list").foregroundStyle(Theme.muted)
                 }
             }
-            .navigationSplitViewColumnWidth(min: 340, ideal: selection == .overview ? 680 : 480)
+            .navigationSplitViewColumnWidth(min: 340, ideal: page == .overview ? 680 : 480)
             .background(Theme.bg)
             .overlay {
                 if model.gamificationEnabled {
@@ -45,8 +45,11 @@ struct RootView: View {
                     BadgeToasts()
                 }
             }
+            .overlay(alignment: .bottom) {
+                if model.gamificationEnabled { BulkXPFloat() }
+            }
             .overlay(alignment: .bottomTrailing) {
-                if selection != nil {
+                if page != nil, !selection.isMultiple {
                     Button { model.showNewTask = true } label: {
                         Image(systemName: "plus")
                             .font(.system(size: 20, weight: .semibold))
@@ -62,26 +65,25 @@ struct RootView: View {
             }
         } detail: {
             Group {
-                if let selectedTask {
-                    // `self.` is required: the if-let above shadows selectedTask with a constant.
-                    TaskDetailView(id: selectedTask, onSelectTask: { self.selectedTask = $0 })
-                        .id(selectedTask)
+                if let task = selection.single {
+                    TaskDetailView(id: task, onSelectTask: { selection.click($0) })
+                        .id(task)
                 } else {
-                    Text("Select a task")
+                    Text(selection.isMultiple ? "\(selection.ids.count) tasks selected" : "Select a task")
                         .foregroundStyle(Theme.muted)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
             .background(Theme.bg)
         }
-        .onChange(of: selection) { selectedTask = nil }
+        .onChange(of: page) { selection.clear() }
         .task(id: model.revision) { model.refreshProjectChoices() }
         .sheet(isPresented: Binding(get: { model.showBadges && model.gamificationEnabled },
                                     set: { model.showBadges = $0 })) {
             BadgesView()
         }
         .sheet(isPresented: $model.showNewTask) {
-            NewTaskPanel(presetProject: openProjectID, presetParent: selectedTask)
+            NewTaskPanel(presetProject: openProjectID, presetParent: selection.single)
         }
         .alert("Something went wrong",
                isPresented: Binding(get: { model.lastError != nil },

@@ -5,6 +5,8 @@ struct TaskRow: View {
     @Environment(AppModel.self) private var model
     let task: TaskItem
     var isSelected = false
+    /// Set when the row is part of a multi-selection; its context menu acts on all of it.
+    var selected: SelectedTasks?
     /// Called just before the task is deleted, so the list can clear its selection.
     var onDeleted: (Set<UUID>) -> Void = { _ in }
     @State private var pendingOpenChildren: Int?
@@ -63,7 +65,7 @@ struct TaskRow: View {
                 .strokeBorder(isSelected ? Theme.accent.opacity(0.4) : Theme.line))
         .contentShape(Rectangle())
         .completeAllConfirmation(for: task, pending: $pendingOpenChildren)
-        .taskContextActions(for: task, onDeleted: onDeleted)
+        .taskContextActions(for: task, selected: selected, onDeleted: onDeleted)
     }
 
     private func chip(_ symbol: String, _ text: String) -> some View {

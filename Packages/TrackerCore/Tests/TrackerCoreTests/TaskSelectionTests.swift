@@ -66,4 +66,55 @@ struct TaskSelectionTests {
         s.prune(keeping: [])
         #expect(s.ids.isEmpty)
     }
+
+    @Test func tapWithModifiers() {
+        var s = TaskSelection()
+        s.tap(a, in: order, command: false, shift: false)
+        s.tap(c, in: order, command: true, shift: false)
+        #expect(s.ids == [a, c])
+        #expect(s.isMultiple)
+        s.tap(d, in: order, command: false, shift: true)
+        #expect(s.ids == [c, d])
+        s.tap(b, in: order, command: false, shift: false)
+        #expect(s.ids == [b])
+        #expect(!s.isMultiple)
+    }
+
+    @Test func completedTaskNeverJoinsAMultiSelection() {
+        let done = UUID()
+        for (command, shift) in [(true, false), (false, true), (true, true)] {
+            var s = TaskSelection()
+            s.selectAll(order)
+            s.tap(done, in: order, command: command, shift: shift)
+            #expect(s.ids == [done])
+            s.tap(b, in: order, command: command, shift: shift)
+            #expect(s.ids == [b])
+        }
+    }
+
+    @Test func reloadPrunesOnlyAMultiSelection() {
+        var s = TaskSelection()
+        s.click(a)
+        s.listReloaded(visible: [b])
+        #expect(s.single == a)
+        s.toggle(b)
+        s.toggle(c)
+        s.listReloaded(visible: [b, c, d])
+        #expect(s.ids == [b, c])
+        s.listReloaded(visible: [d])
+        #expect(s.ids.isEmpty)
+    }
+
+    @Test func removeDropsDeletedTasksAndKeepsAnotherAnchor() {
+        var s = TaskSelection()
+        s.selectAll([a, b])
+        s.toggle(c)
+        s.toggle(c)
+        s.remove([a])
+        #expect(s.ids == [b])
+        #expect(s.anchor == c)
+        s.remove([b, c])
+        #expect(s.ids.isEmpty)
+        #expect(s.anchor == nil)
+    }
 }

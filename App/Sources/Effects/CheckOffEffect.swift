@@ -45,7 +45,8 @@ struct CheckOffBox: View {
         .onChange(of: done) { _, isDone in
             // Snapshot-based rows (detail, subtasks) see `done` change one load after the write,
             // so allow one revision. A prompt that was cancelled earlier is stale by then.
-            if isDone, let armedAt, model.revision - armedAt <= 1 { play() }
+            // A bulk Complete floats one total instead.
+            if isDone, let armedAt, model.revision - armedAt <= 1, armedAt > model.lastBulkRevision { play() }
             armedAt = nil
         }
     }
@@ -134,6 +135,8 @@ struct XPFloat: View {
     var leadingInset: CGFloat?
     /// Where the text starts above the host's centre, in points. Nil: 6 beside a box, 12 centred.
     var lift: CGFloat?
+    /// With Reduce Motion: the text fades in place.
+    var fadeOnly = false
 
     var body: some View {
         Color.clear
@@ -144,8 +147,8 @@ struct XPFloat: View {
                             .font(.system(size: 13, weight: .heavy))
                             .foregroundStyle(Theme.accent)
                             .fixedSize()
-                            .scaleEffect(f.scale, anchor: leadingInset == nil ? .center : .leading)
-                            .offset(x: leadingInset ?? 0, y: f.y)
+                            .scaleEffect(fadeOnly ? 1 : f.scale, anchor: leadingInset == nil ? .center : .leading)
+                            .offset(x: leadingInset ?? 0, y: fadeOnly ? 0 : f.y)
                             .opacity(f.opacity)
                     }
                 }
