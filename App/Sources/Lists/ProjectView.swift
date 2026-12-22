@@ -28,7 +28,7 @@ struct ProjectView: View {
     @State private var showAllCompleted = false
     @State private var completing: CompletingProject?
     @FocusState private var notesFocused: Bool
-    @FocusState private var listFocused: Bool
+    @State private var listFocus = ListFocus()
 
     private static let completedLimit = 10
 
@@ -54,7 +54,7 @@ struct ProjectView: View {
             }
         }
         .contentMargins(.bottom, 86, for: .scrollContent)
-        .multiSelect($selection, order: visibleIDs, focus: $listFocused, onDeleted: prune)
+        .multiSelect($selection, order: visibleIDs, focus: listFocus, onDeleted: prune)
         .background(Theme.bg)
         .task(id: LoadKey(id: id, revision: model.revision, all: showAllCompleted)) { load() }
         .completeProjectFlow(item: $completing)
@@ -245,7 +245,7 @@ struct ProjectView: View {
 
     private func tap(_ id: UUID) {
         handleTap(id, order: visibleIDs(), selection: &selection)
-        listFocused = true
+        listFocus.take()
     }
 
     // MARK: Data

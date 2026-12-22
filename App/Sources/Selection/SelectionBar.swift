@@ -5,7 +5,9 @@ import TrackerCore
 /// Applies a click on a row: ⌘ adds or removes it, ⇧ extends to it, else it alone is selected.
 @MainActor
 func handleTap(_ id: UUID, order: [UUID], selection: inout TaskSelection) {
-    let flags = NSEvent.modifierFlags
+    // The keys as they were at the click, not as they are now.
+    let flags = NSApp.currentEvent.flatMap { $0.type == .leftMouseUp || $0.type == .leftMouseDown ? $0.modifierFlags : nil }
+        ?? NSEvent.modifierFlags
     selection.tap(id, in: order, command: flags.contains(.command), shift: flags.contains(.shift))
 }
 
@@ -25,9 +27,9 @@ extension AppModel {
 
 extension View {
     /// Adds multi-select to a list's scroll view: ⌘A, Esc and the selection bar.
-    /// `order` gives the open tasks on screen, in drawn order. Rows set `focus` on a tap.
+    /// `order` gives the open tasks on screen, in drawn order. Rows call `focus.take()` on a tap.
     func multiSelect(_ selection: Binding<TaskSelection>, order: @escaping () -> [UUID],
-                     focus: FocusState<Bool>.Binding,
+                     focus: ListFocus,
                      onDeleted: @escaping (Set<UUID>) -> Void) -> some View {
         modifier(MultiSelect(selection: selection, order: order, focus: focus, onDeleted: onDeleted))
     }
@@ -37,26 +39,23 @@ private struct MultiSelect: ViewModifier {
     @Environment(AppModel.self) private var model
     @Binding var selection: TaskSelection
     let order: () -> [UUID]
-    let focus: FocusState<Bool>.Binding
+    let focus: ListFocus
     let onDeleted: (Set<UUID>) -> Void
 
     func body(content: Content) -> some View {
         content
             // Row taps and controls win; this gets clicks on the list background.
-            .onTapGesture { focus.wrappedValue = true }
+            .onTapGesture { focus.take() }
             // The keyboard focus goes to a clear view beside the scroll view, not around it.
             // A text editor inside the list then keeps its own ⌘A and Esc.
             .background {
-                Color.clear
-                    .focusable(interactions: .edit)
-                    .focused(focus)
-                    .focusEffectDisabled()
-                    .onCommand(#selector(NSResponder.selectAll(_:))) {
-                        let ids = order()
-                        if !ids.isEmpty { selection.selectAll(ids) }
-                    }
-                    .onExitCommand(perform: selection.isMultiple ? { selection.clear() } : nil)
-                    .accessibilityHidden(true)
+                ListKeyTarget(focus: focus, canSelectAll: { !order().isEmpty },
+                              onSelectAll: { selection.selectAll(order()) },
+                              onEscape: {
+                                  guard selection.isMultiple else { return false }
+                                  selection.clear()
+                                  return true
+                              })
             }
             .overlay(alignment: .bottom) {
                 if selection.isMultiple {

@@ -11,7 +11,7 @@ struct TimeListView: View {
     @State private var groups: [UUID: UpcomingGroup] = [:]
     /// The view `tasks` was loaded for; held rows carry over only within the same view.
     @State private var loadedView: TimeView?
-    @FocusState private var listFocused: Bool
+    @State private var listFocus = ListFocus()
 
     private var title: String {
         switch view {
@@ -81,7 +81,7 @@ struct TimeListView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .contentMargins(.bottom, 86, for: .scrollContent)
-        .multiSelect($selection, order: visibleIDs, focus: $listFocused, onDeleted: prune)
+        .multiSelect($selection, order: visibleIDs, focus: listFocus, onDeleted: prune)
         .background(Theme.bg)
         .task(id: LoadKey(view: view, revision: model.revision)) { load() }
     }
@@ -92,7 +92,7 @@ struct TimeListView: View {
                 onDeleted: prune)
             .onTapGesture {
                 handleTap(task.id, order: visibleIDs(), selection: &selection)
-                listFocused = true
+                listFocus.take()
             }
     }
 

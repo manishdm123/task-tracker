@@ -46,6 +46,8 @@ public struct TaskSelection: Equatable, Sendable {
 
     public mutating func selectAll(_ order: [UUID]) {
         ids = Set(order)
+        // A later ⇧-click needs an anchor to extend from.
+        if anchor.map(order.contains) != true { anchor = order.first }
     }
 
     public mutating func clear() {

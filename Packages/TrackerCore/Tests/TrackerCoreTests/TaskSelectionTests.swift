@@ -117,4 +117,20 @@ struct TaskSelectionTests {
         #expect(s.ids.isEmpty)
         #expect(s.anchor == nil)
     }
+
+    @Test func selectAllGivesShiftClickAnAnchor() {
+        var s = TaskSelection()
+        s.selectAll(order)
+        #expect(s.anchor == a)
+        s.extend(to: b, in: order)
+        #expect(s.ids == [a, b])
+
+        s.click(c)
+        s.selectAll(order)
+        #expect(s.anchor == c)
+
+        s.click(UUID())
+        s.selectAll(order)
+        #expect(s.anchor == a)
+    }
 }
